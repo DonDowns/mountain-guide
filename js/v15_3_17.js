@@ -1,4 +1,4 @@
-/* Version 15.3.15 compatibility and emergency-section bindings. */
+/* Version 15.3.15 compatibility and emergency-section bindings; 15.3.17 footer release date. */
 (()=>{
 'use strict';
 const V=window.DDMG_CONFIG?.version||window.DDMG_VERSION||'unknown';
@@ -81,6 +81,14 @@ function bindEmergencySection(){
 function init(){
  bindPersistentDisclosures();bindEmergencySection();
  window.DDMG_ROAD50?.refresh();document.documentElement.dataset.appVersion=V;
+ bindReleaseDate();
+}
+function bindReleaseDate(){
+ const m=String(globalThis.DDMG_RELEASE_DATE||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return;
+ const month=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1];if(!month)return;
+ const label=`${month} ${Number(m[3])}, ${m[1]}`;
+ document.querySelectorAll('[data-app-release-date]').forEach(el=>{el.textContent=label});
+ document.querySelectorAll('[data-app-release-wrap]').forEach(el=>{el.hidden=false});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
