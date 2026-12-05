@@ -92,3 +92,30 @@ function bindReleaseDate(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+
+/* Floating buttons yield to protected controls (Emergency calls; Home weather refresh and location). */
+(()=>{
+ const PROTECTED=['#emergencyLocalCard .emergency-contact-actions a','#heroWeatherRefresh','#heroWeatherLocation'];
+ const FABS=['.focus-fab-wrap','.ai-fab-wrap'];
+ const GAP=8;let queued=false;
+ const visibleRect=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight?r:null};
+ const overlaps=(a,b)=>a.left<b.right+GAP&&a.right>b.left-GAP&&a.top<b.bottom+GAP&&a.bottom>b.top-GAP;
+ function update(){
+  queued=false;
+  const targets=[];
+  PROTECTED.forEach(selector=>document.querySelectorAll(selector).forEach(el=>{if(el.hidden)return;const r=visibleRect(el);if(r)targets.push(r)}));
+  FABS.forEach(selector=>{
+   const wrap=document.querySelector(selector);if(!wrap)return;
+   const button=wrap.querySelector('button')||wrap,r=button.getBoundingClientRect();
+   const hit=r.width>0&&r.height>0&&targets.some(t=>overlaps(r,t));
+   wrap.classList.toggle('fab-yield',hit);
+  });
+ }
+ const queue=()=>{if(!queued){queued=true;requestAnimationFrame(update)}};
+ window.addEventListener('scroll',queue,{passive:true});
+ window.addEventListener('resize',queue);
+ window.addEventListener('hashchange',queue);
+ window.addEventListener('load',queue);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',queue);else queue();
+ window.DDMG_FAB_YIELD={update};
+})();

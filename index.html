@@ -1313,22 +1313,22 @@
 <div class="toolbar" style="margin-top:10px"><button data-export-device="1" type="button">Export this device’s data</button><button id="clearJournalBtn" type="button">Clear journal</button></div></div>
 </section>
 <section id="emergency"><div class="section-head"><div><div class="kicker">Redundancy</div><h2>Communication and emergency</h2></div><p>The app supports decisions; it does not replace the inReach, downloaded navigation, paper guide or group judgment.</p></div>
+<div class="card emergency-local-card" id="emergencyLocalCard" data-emergency-order="calls-first">
+  <div class="section-head emergency-local-head"><div><div class="kicker">Objective-specific contacts</div><h3>Location-aware sheriff and SAR contacts</h3></div><label class="trip-field emergency-objective-field"><span>Objective</span><select id="emergencyObjectiveSelect"></select></label></div>
+  <div class="toolbar emergency-contact-actions">
+    <a class="button-link emergency-primary" href="tel:911">Emergency call · 911</a>
+    <a class="button-link" id="emergencyCallDispatch" href="#">Call county dispatch</a>
+    <a class="button-link" id="emergencyCallSheriff" href="#">Call sheriff’s office</a>
+  </div>
+  <div id="emergencyLocalDetails"><p>Loading verified local contacts…</p></div>
+  <small id="emergencyLocalVerified"></small>
+</div>
 <div class="grid g2">
 <div class="card" id="communicationChecksCard" tabindex="-1"><h3>inReach check-ins</h3><div class="checks">
 <label><input data-save="c1" type="checkbox"/>Vehicle departure</label><label><input data-save="c2" type="checkbox"/>Lake Como camp</label><label><input data-save="c3" type="checkbox"/>Summit start</label><label><input data-save="c4" type="checkbox"/>Summit or high point</label><label><input data-save="c5" type="checkbox"/>Below exposed terrain</label><label><input data-save="c6" type="checkbox"/>Back at camp</label><label><input data-save="c7" type="checkbox"/>Back at vehicle</label><label><input data-save="c8" type="checkbox"/>Fort Garland</label><label><input data-save="c9" type="checkbox"/>Home</label>
 </div></div>
 <div class="card"><h3>Turn or descend</h3><ul><li>Thunder or rapidly building convection.</li><li>Wind impairs balance.</li><li>Worsening altitude symptoms, ataxia, confusion or unusual breathlessness.</li><li>Rockfall or route conditions exceed group comfort.</li><li>Any climber declines the Class 3 traverse.</li><li>The group remains exposed after the agreed turnaround.</li></ul>
 <div class="callout"><b>Before departure:</b> share MapShare with Vonda and define an overdue time.</div></div>
-</div>
-<div class="card emergency-local-card" id="emergencyLocalCard">
-  <div class="section-head emergency-local-head"><div><div class="kicker">Objective-specific contacts</div><h3>Location-aware sheriff and SAR contacts</h3></div><label class="trip-field emergency-objective-field"><span>Objective</span><select id="emergencyObjectiveSelect"></select></label></div>
-  <div id="emergencyLocalDetails"><p>Loading verified local contacts…</p></div>
-  <div class="toolbar emergency-contact-actions">
-    <a class="button-link emergency-primary" href="tel:911">Emergency call · 911</a>
-    <a class="button-link" id="emergencyCallDispatch" href="#">Call county dispatch</a>
-    <a class="button-link" id="emergencyCallSheriff" href="#">Call sheriff’s office</a>
-  </div>
-  <small id="emergencyLocalVerified"></small>
 </div>
 <div class="card emergency-vonda-card">
   <div class="kicker">Personal communication</div><h3>Send trip update to Vonda</h3>

@@ -2890,3 +2890,7 @@ select{min-height:46px!important}
 /* Version 15.3.17 — launcher icon in the hero title row and footer release date. */
 .hero-brand .brand-icon{width:40px;height:40px;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.42);background:#0e2230;object-fit:cover;box-shadow:0 4px 14px rgba(0,0,0,.35);flex:0 0 auto}
 .footer .build-stamp{overflow-wrap:anywhere}
+
+/* Floating Focus/Ask step aside while they would cover a protected control (911, dispatch, sheriff, Home weather refresh and location). */
+.focus-fab-wrap.fab-yield,.ai-fab-wrap.fab-yield{visibility:hidden!important;pointer-events:none!important}
+#emergencyLocalCard .emergency-contact-actions{margin:4px 0 14px}
