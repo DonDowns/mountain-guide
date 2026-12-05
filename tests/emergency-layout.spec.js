@@ -144,3 +144,62 @@ test('Focus and Ask never cover Home weather refresh or location selector, inclu
   expect(moved.yieldedAfter,'Focus steps aside without any scroll event').toBe(true);
   assertNoErrors();
 });
+
+test('Focus steps aside when a control moves under it with no DOM change, scroll, resize or size change, and comes back when it moves away',async({page})=>{
+  test.skip(!test.info().project.name.includes('mobile'),'phone layout check (390x844)');
+  test.setTimeout(120_000);
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const result=await page.evaluate(async()=>{
+    const frames=n=>new Promise(resolve=>{const step=()=>(--n<=0?resolve():requestAnimationFrame(step));requestAnimationFrame(step)});
+    const refresh=document.getElementById('heroWeatherRefresh'),wrap=document.querySelector('.focus-fab-wrap'),fab=wrap.querySelector('button');
+    const max=document.getElementById('home').getBoundingClientRect().bottom+scrollY;
+    for(let y=0;y<=max;y+=12){
+      window.scrollTo({top:y,behavior:'instant'});await frames(2);
+      const a=refresh.getBoundingClientRect(),b=fab.getBoundingClientRect();
+      if(a.bottom>0&&a.bottom<b.top-24&&!wrap.classList.contains('fab-yield'))break;
+    }
+    await frames(4);
+    const a=refresh.getBoundingClientRect(),b=fab.getBoundingClientRect(),y0=scrollY,w0=innerWidth,h0=innerHeight;
+    const pre={horizontal:a.left<b.right&&a.right>b.left,visibleBefore:!wrap.classList.contains('fab-yield'),clearBefore:a.bottom<b.top};
+    // Record every DOM mutation except the button's own class toggle, to prove the shift itself mutates nothing.
+    let foreign=0;
+    const mo=new MutationObserver(list=>{foreign+=list.filter(m=>m.target!==wrap).length});
+    mo.observe(document,{subtree:true,childList:true,attributes:true,characterData:true});
+    // Position-only shift through a constructed stylesheet (like a late web font or image reflow above it):
+    // no element, attribute or text changes, no scroll, no resize, and Refresh keeps its size.
+    const sheet=new CSSStyleSheet();
+    sheet.replaceSync(`#heroWeatherRefresh{position:relative!important;top:${Math.ceil(b.top+10-a.top)}px!important}`);
+    document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];
+    let yielded=false;
+    for(let i=0;i<40&&!yielded;i++){await frames(1);yielded=wrap.classList.contains('fab-yield')}
+    const a2=refresh.getBoundingClientRect(),b2=fab.getBoundingClientRect();
+    const during={
+      overlap:a2.left<b2.right&&a2.right>b2.left&&a2.top<b2.bottom&&a2.bottom>b2.top,
+      sameSize:Math.abs(a2.width-a.width)<0.5&&Math.abs(a2.height-a.height)<0.5,
+      noScrollOrResize:scrollY===y0&&innerWidth===w0&&innerHeight===h0,
+      fabStill:Math.round(b2.top)===Math.round(b.top)&&Math.round(b2.left)===Math.round(b.left),
+      yielded,
+      hiddenToTaps:getComputedStyle(fab).visibility==='hidden'
+    };
+    await frames(2);
+    const foreignMutations=foreign;
+    document.adoptedStyleSheets=document.adoptedStyleSheets.filter(item=>item!==sheet);
+    let back=false;
+    for(let i=0;i<40&&!back;i++){await frames(1);back=!wrap.classList.contains('fab-yield')}
+    mo.disconnect();
+    return {pre,during,foreignMutations,back,fabVisibleAfter:getComputedStyle(fab).visibility!=='hidden'};
+  });
+  expect(result.pre,'Refresh is above Focus in the same column and Focus is showing (precondition)').toEqual({horizontal:true,visibleBefore:true,clearBefore:true});
+  expect(result.during.overlap,'Refresh moved under Focus (precondition)').toBe(true);
+  expect(result.during.sameSize,'Refresh kept its size (position-only shift)').toBe(true);
+  expect(result.during.noScrollOrResize,'no scroll and no resize happened').toBe(true);
+  expect(result.foreignMutations,'the shift changed nothing in the DOM').toBe(0);
+  expect(result.during.fabStill,'Focus did not move').toBe(true);
+  expect(result.during.yielded,'Focus steps aside after a position-only shift').toBe(true);
+  expect(result.during.hiddenToTaps,'the yielded Focus button cannot be seen or tapped').toBe(true);
+  expect(result.back,'Focus comes back once Refresh moves away again').toBe(true);
+  expect(result.fabVisibleAfter,'Focus is visible again').toBe(true);
+  assertNoErrors();
+});

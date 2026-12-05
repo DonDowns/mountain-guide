@@ -100,22 +100,49 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const GAP=8;let queued=false;
  const visibleRect=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight?r:null};
  const overlaps=(a,b)=>a.left<b.right+GAP&&a.right>b.left-GAP&&a.top<b.bottom+GAP&&a.bottom>b.top-GAP;
+ const fabButton=wrap=>wrap.querySelector('button')||wrap;
+ const protectedEls=()=>{const list=[];PROTECTED.forEach(selector=>document.querySelectorAll(selector).forEach(el=>list.push(el)));return list};
+ // One IntersectionObserver per button, whose root box is that button's own area (plus GAP).
+ // It reports whenever a protected control enters or leaves that area for any reason, including
+ // position-only shifts (late images, web fonts, CSSOM changes, a sibling resizing) that change no
+ // DOM attribute, size, scroll or viewport and so reach no other listener here.
+ const zones=new Map();
+ const zoneKey=r=>[r.top,r.right,r.bottom,r.left].map(Math.round).join(',');
+ function zoneFor(wrap){
+  const r=fabButton(wrap).getBoundingClientRect();
+  const key=r.width>0&&r.height>0?zoneKey(r):'';
+  const zone=zones.get(wrap);
+  if(zone&&zone.key===key){protectedEls().forEach(el=>{if(!zone.seen.has(el)){zone.seen.add(el);zone.io.observe(el)}});return}
+  if(zone)zone.io.disconnect();
+  zones.delete(wrap);
+  if(!key||!('IntersectionObserver' in window))return;
+  const w=document.documentElement.clientWidth||window.innerWidth,h=document.documentElement.clientHeight||window.innerHeight;
+  const px=n=>`${Math.round(n)}px`;
+  const margin=[-(r.top-GAP),-(w-r.right-GAP),-(h-r.bottom-GAP),-(r.left-GAP)].map(px).join(' ');
+  let io;
+  try{io=new IntersectionObserver(queue,{rootMargin:margin,threshold:[0]})}catch(e){return}
+  const seen=new WeakSet();
+  protectedEls().forEach(el=>{seen.add(el);io.observe(el)});
+  zones.set(wrap,{key,io,seen});
+ }
  function update(){
   queued=false;
   const targets=[];
-  PROTECTED.forEach(selector=>document.querySelectorAll(selector).forEach(el=>{if(el.hidden)return;const r=visibleRect(el);if(r)targets.push(r)}));
+  protectedEls().forEach(el=>{if(el.hidden)return;const r=visibleRect(el);if(r)targets.push(r)});
   FABS.forEach(selector=>{
    const wrap=document.querySelector(selector);if(!wrap)return;
-   const button=wrap.querySelector('button')||wrap,r=button.getBoundingClientRect();
+   const r=fabButton(wrap).getBoundingClientRect();
    const hit=r.width>0&&r.height>0&&targets.some(t=>overlaps(r,t));
    if(wrap.classList.contains('fab-yield')!==hit)wrap.classList.toggle('fab-yield',hit);
+   zoneFor(wrap);
   });
  }
- const queue=()=>{if(!queued){queued=true;requestAnimationFrame(update)}};
+ function queue(){if(!queued){queued=true;requestAnimationFrame(update)}}
  window.addEventListener('scroll',queue,{passive:true});
  window.addEventListener('resize',queue);
  window.addEventListener('hashchange',queue);
  window.addEventListener('load',queue);
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',queue);
  // Content that renders later (weather, contacts, banners) can move a protected control under a button without any scroll.
  const watch=()=>{
   if('MutationObserver' in window)new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden','open']});
