@@ -108,7 +108,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    const wrap=document.querySelector(selector);if(!wrap)return;
    const button=wrap.querySelector('button')||wrap,r=button.getBoundingClientRect();
    const hit=r.width>0&&r.height>0&&targets.some(t=>overlaps(r,t));
-   wrap.classList.toggle('fab-yield',hit);
+   if(wrap.classList.contains('fab-yield')!==hit)wrap.classList.toggle('fab-yield',hit);
   });
  }
  const queue=()=>{if(!queued){queued=true;requestAnimationFrame(update)}};
@@ -116,6 +116,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  window.addEventListener('resize',queue);
  window.addEventListener('hashchange',queue);
  window.addEventListener('load',queue);
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',queue);else queue();
+ // Content that renders later (weather, contacts, banners) can move a protected control under a button without any scroll.
+ const watch=()=>{
+  if('MutationObserver' in window)new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden','open']});
+  if('ResizeObserver' in window){const ro=new ResizeObserver(queue);ro.observe(document.documentElement);PROTECTED.forEach(selector=>document.querySelectorAll(selector).forEach(el=>ro.observe(el)))}
+  queue();
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
  window.DDMG_FAB_YIELD={update};
 })();
