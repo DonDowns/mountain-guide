@@ -225,6 +225,8 @@
       // Return to the exact guide position when the guide opened this page; otherwise follow the link.
       try{const ref=document.referrer?new URL(document.referrer):null;if(ref&&ref.origin===location.origin&&/\/(?:index\.html)?$/.test(ref.pathname)&&!location.hash&&history.length>1){event.preventDefault();history.back()}}catch{}
     });
+    // Lets the guide know it is being returned to straight from Climb Mode (in-app Back or browser Back).
+    window.addEventListener('pagehide',()=>{try{sessionStorage.setItem('ddmg-climb-left',JSON.stringify({t:Date.now()}))}catch{}});
     document.getElementById('night').addEventListener('click',()=>{body.classList.toggle('night');saveDisplayState();applyDisplayState()});
     document.getElementById('font').addEventListener('click',()=>{body.classList.toggle('large');saveDisplayState();applyDisplayState()});
   }

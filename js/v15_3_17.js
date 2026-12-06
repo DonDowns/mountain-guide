@@ -152,3 +152,54 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
  window.DDMG_FAB_YIELD={update};
 })();
+
+/* Climb Mode Back: put the guide back at the exact position it was left from. WebKit restores the
+   scroll position before late guide content is laid out (and the guide scrolls smoothly), so it can
+   land short. The position is saved only when a plain click on the Climb Mode link actually leaves
+   the guide, and it is re-applied, instantly, only on a back/forward return straight from Climb Mode.
+   It stops as soon as the reader scrolls. js/climb.js marks the moment Climb Mode is left. */
+(()=>{
+ const KEY='ddmg-climb-return-y',LEFT='ddmg-climb-left',FRESH=10*1000,MAX_AGE=30*60*1000;
+ let pending=null;
+ const read=key=>{try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}};
+ const drop=()=>{try{sessionStorage.removeItem(KEY);sessionStorage.removeItem(LEFT)}catch{}};
+ window.addEventListener('click',event=>{
+  const link=event.target?.closest?.('a.field-launch[href="climb.html"]');
+  pending=null;
+  if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||(link.target&&link.target!=='_self'))return;
+  pending={y:Math.round(window.scrollY),t:Date.now()};
+ });
+ window.addEventListener('pagehide',()=>{
+  if(pending&&Date.now()-pending.t<5000){try{sessionStorage.setItem(KEY,JSON.stringify(pending))}catch{}}
+  pending=null;
+ });
+ const cameBack=event=>{
+  if(event.persisted)return true;
+  try{return performance.getEntriesByType('navigation')[0]?.type==='back_forward'}catch{return false}
+ };
+ window.addEventListener('pageshow',event=>{
+  const saved=read(KEY),left=read(LEFT),now=Date.now();
+  drop();
+  if(!saved||!cameBack(event)||location.hash||!Number.isFinite(saved.y)||!Number.isFinite(saved.t)||now-saved.t>MAX_AGE)return;
+  if(!left||!Number.isFinite(left.t)||now-left.t>FRESH||left.t<saved.t)return;
+  const root=document.documentElement,target=Math.max(0,saved.y),started=performance.now();let stopped=false,steady=0;
+  const stop=()=>{stopped=true};
+  ['wheel','touchstart','keydown','pointerdown'].forEach(type=>window.addEventListener(type,stop,{once:true,passive:true,capture:true}));
+  const apply=()=>{
+   if(stopped||Math.abs(window.scrollY-target)<=2)return;
+   const previous=root.style.scrollBehavior;root.style.scrollBehavior='auto';
+   window.scrollTo(0,target);
+   root.style.scrollBehavior=previous;
+  };
+  const check=()=>{
+   if(stopped)return;
+   apply();
+   steady=Math.abs(window.scrollY-target)<=2?steady+1:0;
+   const elapsed=performance.now()-started;
+   if((steady>=4&&elapsed>=600)||elapsed>2500){stopped=true;return}
+   setTimeout(check,100);
+  };
+  apply();requestAnimationFrame(check);
+  if(document.readyState!=='complete')window.addEventListener('load',apply,{once:true});
+ });
+})();
