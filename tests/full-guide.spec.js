@@ -271,6 +271,31 @@ test('audit 2026-12-04: a past trip gets no trip-window forecast, refresh prompt
   assertNoErrors();
 });
 
+test('audit 2026-12-04: a past trip card with a failed refresh and no saved forecast shows both the failure and the passed date',async({page})=>{
+  await seedApp(page,{failed:true});
+  await page.addInitScript(()=>{
+    const key='ddmg-v4-weather',weather=JSON.parse(localStorage.getItem(key)||'{}');
+    weather.lake={lastError:'TypeError: Failed to fetch',failedAt:new Date().toISOString()};
+    localStorage.setItem(key,JSON.stringify(weather));
+  });
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const card=page.locator('#wx-lake');
+  await expect(card.locator('.freshness')).toHaveText('Refresh failed');
+  await expect(card).toContainText('Latest refresh failed');
+  await expect(card).toContainText('Current conditions are not confirmed');
+  await expect(card).toContainText('Climb date has passed');
+  await expect(card).not.toContainText('Tap Refresh Trip Intelligence');
+  const blanca=page.locator('#wx-blanca');
+  await expect(blanca).toContainText('Showing saved/cached weather');
+  await expect(blanca).toContainText('Climb date has passed');
+  await page.locator('#heroWeatherLocation').selectOption('lake');
+  await page.locator('[data-weather-mode="trip"]').evaluate(element=>element.click());
+  await expect(page.locator('#heroWeatherBody')).toContainText('Climb date has passed');
+  await expect(page.locator('#heroWeatherBody')).not.toContainText('Refreshing automatically');
+  assertNoErrors();
+});
+
 test('audit 2026-12-04 control: inside the trip forecast window the saved forecast still drives trip display and gear advice',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
   await seedApp(page);

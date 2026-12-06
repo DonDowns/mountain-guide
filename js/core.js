@@ -159,6 +159,8 @@ function daysTo(dateStr){const target=new Date(dateStr+'T00:00:00-06:00');return
    forecast, no refresh prompt, and no forecast-driven gear advice. Same boundary as riForecastWindow's past state. */
 function targetDatePassed(spec){return Boolean(spec?.targetDate)&&daysTo(spec.targetDate)<-1}
 function targetDateText(dateStr){const d=new Date(`${dateStr}T12:00:00`);return Number.isNaN(d.getTime())?String(dateStr):d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}
+function pastTripHeroMarkup(spec){return `<div class="trip-window-message" data-trip-window="past"><div class="widget-label">${escapeHtml(spec.tripLabel||'Trip window')}</div><strong>Climb date has passed</strong><p>The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies. Current weather remains available under “Now + 6 hours.” Archive the trip or set a new date before using forecast planning.</p></div>`}
+function pastTripCardMarkup(spec){return `<p data-trip-window="past"><b>Climb date has passed.</b> The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies.</p>`}
 function parseWind(text=''){const nums=(String(text).match(/\d+/g)||[]).map(Number);return nums.length?Math.max(...nums):0}
 function feet(meters){return Number.isFinite(meters)?Math.round(meters*3.28084):null}
 function formatStamp(iso,includeDate=true){
@@ -1028,6 +1030,10 @@ function renderHeroWeather(){
  document.querySelectorAll('[data-weather-mode]').forEach(b=>{const on=b.dataset.weatherMode===weatherMode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
  if(!item?.fetchedAt){
   const failed=item?.lastError;
+  if(weatherMode==='trip'&&targetDatePassed(spec)){
+   body.innerHTML=pastTripHeroMarkup(spec);
+   age.textContent=failed?`Last refresh failed ${formatStamp(item.failedAt||new Date().toISOString(),false)}`:'Not loaded on this device';return
+  }
   body.innerHTML=`<div class="weather-loading"><span class="weather-pulse"></span><div><b>${failed?'Forecast unavailable':'Forecast not loaded'}</b><small>${failed?escapeHtml(failed):(navigator.onLine?'Refreshing automatically…':'Connect once to save an offline forecast.')}</small></div></div>`;
   age.textContent=failed?`Last refresh failed ${formatStamp(item.failedAt||new Date().toISOString(),false)}`:'Not loaded on this device';return
  }
@@ -1043,7 +1049,7 @@ function renderHeroWeather(){
    return
   }
   if(targetDatePassed(spec)){
-   setBody(`<div class="trip-window-message" data-trip-window="past"><div class="widget-label">${escapeHtml(spec.tripLabel||'Trip window')}</div><strong>Climb date has passed</strong><p>The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies. Current weather remains available under “Now + 6 hours.” Archive the trip or set a new date before using forecast planning.</p></div>`);
+   setBody(pastTripHeroMarkup(spec));
    return
   }
   if(!t?.available){
@@ -1076,12 +1082,12 @@ async function maybeAutoRefreshSelected(immediate=false){
 function renderWeatherCard(spec){
  const el=document.getElementById(`wx-${spec.id}`);if(!el)return;
  const item=weatherStore[spec.id],badge=el.querySelector('.freshness'),msg=el.querySelector('.weather-message'),strip=el.querySelector('.hour-strip');
- if(!item?.fetchedAt){const failed=Boolean(item?.lastError);badge.className=`freshness ${failed?'danger':'neutral'}`;badge.textContent=failed?'Refresh failed':'Not loaded';msg.innerHTML=failed?`<div class="weather-refresh-failure" role="status"><strong>Latest refresh failed ${escapeHtml(formatStamp(item.failedAt||new Date().toISOString(),false))}.</strong><span>No saved forecast is available. Current conditions are not confirmed.</span><small>${escapeHtml(item.lastError)}</small></div>`:targetDatePassed(spec)?`<p data-trip-window="past"><b>Climb date has passed.</b> The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies.</p>`:'Tap Refresh Trip Intelligence.';strip.innerHTML='';return}
+ if(!item?.fetchedAt){const failed=Boolean(item?.lastError);badge.className=`freshness ${failed?'danger':'neutral'}`;badge.textContent=failed?'Refresh failed':'Not loaded';msg.innerHTML=failed?`<div class="weather-refresh-failure" role="status"><strong>Latest refresh failed ${escapeHtml(formatStamp(item.failedAt||new Date().toISOString(),false))}.</strong><span>No saved forecast is available. Current conditions are not confirmed.</span><small>${escapeHtml(item.lastError)}</small></div>${targetDatePassed(spec)?pastTripCardMarkup(spec):''}`:targetDatePassed(spec)?pastTripCardMarkup(spec):'Tap Refresh Trip Intelligence.';strip.innerHTML='';return}
  const age=ageHours(item.fetchedAt),failed=Boolean(item.lastError),offline=!navigator.onLine,state=failed?'danger':offline?'warning':age<=6?'current':age<=12?'warning':'danger';badge.className=`freshness ${state}`;badge.textContent=failed?'Refresh failed':offline?'Saved offline':age<=1?'Fresh':`${Math.round(age)}h old`;
  const setMessage=html=>{msg.innerHTML=`${weatherStateMarkup(item)}${html}`};
  const s=item.trip;
  if(targetDatePassed(spec)){
-  setMessage(`<p data-trip-window="past"><b>Climb date has passed.</b> The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies.</p>`);
+  setMessage(pastTripCardMarkup(spec));
   strip.innerHTML=weatherAlertLineMarkup(item,spec.id);return
  }
  if(!s){setMessage(`<p>Saved trip-window summary unavailable. ${escapeHtml(item.lastError||'Refresh when online.')}</p>`);strip.innerHTML='';return}
