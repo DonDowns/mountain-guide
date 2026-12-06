@@ -2886,3 +2886,11 @@ select{min-height:46px!important}
 @media(max-width:780px){body.update-ready main{padding-bottom:260px}.update{left:max(10px,env(safe-area-inset-left));right:max(100px,calc(90px + env(safe-area-inset-right)));padding:12px}.update-summary{grid-template-columns:1fr}.update-diagnostics dl>div{grid-template-columns:1fr;gap:1px}}
 @media(max-width:420px){.update.show{display:grid;gap:8px}.update small{display:none}.update button{width:100%}}
 @media print{#version-about{break-inside:avoid}.check-updates,.update-diagnostics{display:none!important}}
+
+/* Version 15.3.17 — launcher icon in the hero title row and footer release date. */
+.hero-brand .brand-icon{width:40px;height:40px;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.42);background:#0e2230;object-fit:cover;box-shadow:0 4px 14px rgba(0,0,0,.35);flex:0 0 auto}
+.footer .build-stamp{overflow-wrap:anywhere}
+
+/* Floating Focus/Ask step aside while they would cover a protected control (911, dispatch, sheriff, Home weather refresh and location). */
+.focus-fab-wrap.fab-yield,.ai-fab-wrap.fab-yield{visibility:hidden!important;pointer-events:none!important}
+#emergencyLocalCard .emergency-contact-actions{margin:4px 0 14px}

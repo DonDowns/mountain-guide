@@ -1,1 +1,2 @@
-globalThis.DDMG_VERSION='15.3.16';
+globalThis.DDMG_VERSION='15.3.17';
+globalThis.DDMG_RELEASE_DATE='2026-12-02';

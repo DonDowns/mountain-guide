@@ -211,3 +211,19 @@ test('count-only cached alerts are visibly non-actionable',async({page,request})
   await expect(fallback).toContainText('Details unavailable');
   assertNoErrors();
 });
+
+test('hero title row shows the launcher icon and the footer shows version and release date',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const icon=page.locator('.hero-brand img.brand-icon');
+  await expect(icon).toHaveAttribute('src','apple-touch-icon.png');
+  await expect.poll(()=>icon.evaluate(img=>img.complete&&img.naturalWidth)).toBe(180);
+  const iconBox=await icon.boundingBox();
+  expect(Math.round(iconBox.width)).toBe(40);
+  await expect(page.locator('.footer .build-stamp')).toHaveText(new RegExp(`^Don Downs Mountain Guide · Version ${APP_VERSION.replaceAll('.','\\.')} · Released [A-Z][a-z]{2} \\d{1,2}, \\d{4}$`));
+  await page.locator('#page-footer').scrollIntoViewIfNeeded();
+  await expect(page.locator('.footer .build-stamp')).toBeVisible();
+  if(test.info().project.name.includes('mobile'))await expectNoHorizontalOverflow(page);
+  assertNoErrors();
+});
