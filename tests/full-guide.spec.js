@@ -227,3 +227,63 @@ test('hero title row shows the launcher icon and the footer shows version and re
   if(test.info().project.name.includes('mobile'))await expectNoHorizontalOverflow(page);
   assertNoErrors();
 });
+
+async function seedColdWindyWeather(page){
+  await page.addInitScript(()=>{
+    const key='ddmg-v4-weather',weather=JSON.parse(localStorage.getItem(key)||'{}');
+    Object.values(weather).forEach(item=>{
+      (item.upcoming||[]).forEach(period=>{period.temp=20;period.windMph=40});
+      if(item.current){item.current.temp=20;item.current.windMph=40}
+      if(item.trip){item.trip.minTemp=18;item.trip.maxTemp=24;item.trip.maxWind=40}
+    });
+    localStorage.setItem(key,JSON.stringify(weather));
+  });
+}
+
+test('audit 2026-12-04: a past trip gets no trip-window forecast, refresh prompt, or forecast-driven gear advice',async({page})=>{
+  /* Lake Como points are dated Aug 21–24, 2026; the real clock is after that, so these are past trips. */
+  await seedApp(page);
+  await seedColdWindyWeather(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const advisor=page.locator('#gearAdvisorList');
+  await expect(advisor).toContainText('Trip dates have passed');
+  await expect(advisor).not.toContainText('Cold margin');
+  await expect(advisor).not.toContainText('Wind margin');
+  await expect(advisor).not.toContainText('No saved trip forecast loaded');
+  await expect(advisor).not.toContainText('Some saved forecasts are older');
+  for(const id of ['lake','blanca','ellingwood','lindsey']){
+    const card=page.locator(`#wx-${id}`);
+    await expect(card).toContainText('Climb date has passed');
+    await expect(card).not.toContainText('18–24°F');
+    await expect(card).not.toContainText('No hourly periods are available');
+    await expect(card).not.toContainText('Tap Refresh Trip Intelligence');
+  }
+  await page.locator('[data-weather-mode="trip"]').evaluate(element=>element.click());
+  const hero=page.locator('#heroWeatherBody');
+  await expect(hero).toContainText('Climb date has passed');
+  await expect(hero).toContainText('Aug 23, 2026');
+  await expect(hero).not.toContainText('Refresh again later');
+  await expect(hero).not.toContainText('18–24°F');
+  await page.locator('[data-weather-mode="now"]').evaluate(element=>element.click());
+  await expect(hero).toContainText('20°');
+  await expectNoHorizontalOverflow(page);
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 control: inside the trip forecast window the saved forecast still drives trip display and gear advice',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
+  await seedApp(page);
+  await seedColdWindyWeather(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const advisor=page.locator('#gearAdvisorList');
+  await expect(advisor).toContainText('Cold margin');
+  await expect(advisor).toContainText('Wind margin');
+  await expect(advisor).not.toContainText('Trip dates have passed');
+  await expect(page.locator('#wx-blanca')).toContainText('18–24°F');
+  await expect(page.locator('#wx-blanca')).not.toContainText('Climb date has passed');
+  await page.locator('[data-weather-mode="trip"]').evaluate(element=>element.click());
+  await expect(page.locator('#heroWeatherBody')).toContainText('18–24°F');
+  assertNoErrors();
+});

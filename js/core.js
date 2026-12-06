@@ -155,6 +155,10 @@ function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','
 function locationById(id){return WEATHER_LOCATIONS.find(x=>x.id===id)||(typeof futurePointById==='function'?futurePointById(id):null)||WEATHER_LOCATIONS[1]}
 function ageHours(iso){return iso?(Date.now()-new Date(iso).getTime())/3600000:Infinity}
 function daysTo(dateStr){const target=new Date(dateStr+'T00:00:00-06:00');return (target-Date.now())/86400000}
+/* Field-planning audit 2026-12-04: a forecast point whose planned date is over gets no trip-window
+   forecast, no refresh prompt, and no forecast-driven gear advice. Same boundary as riForecastWindow's past state. */
+function targetDatePassed(spec){return Boolean(spec?.targetDate)&&daysTo(spec.targetDate)<-1}
+function targetDateText(dateStr){const d=new Date(`${dateStr}T12:00:00`);return Number.isNaN(d.getTime())?String(dateStr):d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}
 function parseWind(text=''){const nums=(String(text).match(/\d+/g)||[]).map(Number);return nums.length?Math.max(...nums):0}
 function feet(meters){return Number.isFinite(meters)?Math.round(meters*3.28084):null}
 function formatStamp(iso,includeDate=true){
@@ -696,7 +700,8 @@ function advisorItemState(itemId){
  return {itemId,item,required,checked,listed:entries.length>0,sections:entries.map(x=>x.section.title)};
 }
 function advisorWeatherSummary(){
- const items=TRIP_WEATHER_IDS.map(id=>weatherStore[id]).filter(x=>x&&x.fetchedAt);
+ const activeIds=TRIP_WEATHER_IDS.filter(id=>!targetDatePassed(locationById(id)));
+ const items=activeIds.map(id=>weatherStore[id]).filter(x=>x&&x.fetchedAt);
  const trip=items.map(x=>x.trip).filter(Boolean);
  const next=items.flatMap(x=>(x.upcoming||[]).slice(0,8));
  const winds=[...trip.map(t=>t.maxWind),...next.map(p=>p.windMph)].filter(Number.isFinite);
@@ -711,7 +716,9 @@ function advisorWeatherSummary(){
   thunder:/thunder|storm|lightning/.test(text),
   snow:/snow|ice|wintry|sleet/.test(text),
   alerts:items.reduce((sum,x)=>sum+(x.alerts?.length||0),0),
-  stale:items.some(x=>x.fetchedAt&&ageHours(x.fetchedAt)>6)
+  stale:items.some(x=>x.fetchedAt&&ageHours(x.fetchedAt)>6),
+  passed:TRIP_WEATHER_IDS.length-activeIds.length,
+  tracked:TRIP_WEATHER_IDS.length
  }
 }
 function advisorAdd(list,level,title,body,itemIds=[]){
@@ -767,7 +774,9 @@ function buildGearAdvisorRecommendations(){
  if(weather.snow){
   advisorAdd(recs,'priority','Snow or ice wording appears in saved forecast','Verify actual route conditions before adding traction tools. Microspikes and axe are conditional items; carry them only when the route and skill requirement justify them.', ['microspikes','iceAxe','kahtoolaGaiters','pikeTrailGaiters','gloves']);
  }
- if(!weather.loaded){
+ if(weather.tracked&&weather.passed===weather.tracked){
+  advisorAdd(recs,'info','Trip dates have passed · forecast not applied','The planned dates for the trip forecast points are over, so neither saved nor current forecasts are used for gear advice here. Archive the trip or plan a new date before using forecast-based recommendations.',[]);
+ }else if(!weather.loaded){
   advisorAdd(recs,'info','No saved trip forecast loaded on this device','Load trip weather before final gear decisions. Until then, keep the conservative August alpine baseline: shell, insulation, gloves, beanie, headlamp redundancy, water plan, and communication redundancy.', ['rainShell','puffy','beanie','gloves','headlampBackup','hydrationReservoir','inreach']);
  }else if(weather.stale){
   advisorAdd(recs,'info','Some saved forecasts are older than six hours','Refresh weather before using the advisor for final packing decisions.', []);
@@ -1033,6 +1042,10 @@ function renderHeroWeather(){
    setBody(`<div class="trip-window-message"><div class="widget-label">Future objective</div><strong>No trip date set for this point</strong><p>Current conditions remain available under “Now + 6 hours.” When this climb is planned, move the point into the trip list with a real date so the forecast-window gate applies.</p></div>`);
    return
   }
+  if(targetDatePassed(spec)){
+   setBody(`<div class="trip-window-message" data-trip-window="past"><div class="widget-label">${escapeHtml(spec.tripLabel||'Trip window')}</div><strong>Climb date has passed</strong><p>The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies. Current weather remains available under “Now + 6 hours.” Archive the trip or set a new date before using forecast planning.</p></div>`);
+   return
+  }
   if(!t?.available){
    const d=daysTo(spec.targetDate),h=t?.horizonEnd;
    setBody(`<div class="trip-window-message"><div class="widget-label">${escapeHtml(spec.tripLabel)}</div><strong>${d>7?'Trip forecast not open yet':'Target hours not available yet'}</strong><p>${d>7?`The NWS hourly horizon currently ends ${escapeHtml(h||'before the trip')}. Current weather remains available under “Now + 6 hours.”`:'Refresh again later; the target window has not populated.'}</p></div>`);
@@ -1063,10 +1076,14 @@ async function maybeAutoRefreshSelected(immediate=false){
 function renderWeatherCard(spec){
  const el=document.getElementById(`wx-${spec.id}`);if(!el)return;
  const item=weatherStore[spec.id],badge=el.querySelector('.freshness'),msg=el.querySelector('.weather-message'),strip=el.querySelector('.hour-strip');
- if(!item?.fetchedAt){const failed=Boolean(item?.lastError);badge.className=`freshness ${failed?'danger':'neutral'}`;badge.textContent=failed?'Refresh failed':'Not loaded';msg.innerHTML=failed?`<div class="weather-refresh-failure" role="status"><strong>Latest refresh failed ${escapeHtml(formatStamp(item.failedAt||new Date().toISOString(),false))}.</strong><span>No saved forecast is available. Current conditions are not confirmed.</span><small>${escapeHtml(item.lastError)}</small></div>`:'Tap Refresh Trip Intelligence.';strip.innerHTML='';return}
+ if(!item?.fetchedAt){const failed=Boolean(item?.lastError);badge.className=`freshness ${failed?'danger':'neutral'}`;badge.textContent=failed?'Refresh failed':'Not loaded';msg.innerHTML=failed?`<div class="weather-refresh-failure" role="status"><strong>Latest refresh failed ${escapeHtml(formatStamp(item.failedAt||new Date().toISOString(),false))}.</strong><span>No saved forecast is available. Current conditions are not confirmed.</span><small>${escapeHtml(item.lastError)}</small></div>`:targetDatePassed(spec)?`<p data-trip-window="past"><b>Climb date has passed.</b> The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies.</p>`:'Tap Refresh Trip Intelligence.';strip.innerHTML='';return}
  const age=ageHours(item.fetchedAt),failed=Boolean(item.lastError),offline=!navigator.onLine,state=failed?'danger':offline?'warning':age<=6?'current':age<=12?'warning':'danger';badge.className=`freshness ${state}`;badge.textContent=failed?'Refresh failed':offline?'Saved offline':age<=1?'Fresh':`${Math.round(age)}h old`;
  const setMessage=html=>{msg.innerHTML=`${weatherStateMarkup(item)}${html}`};
  const s=item.trip;
+ if(targetDatePassed(spec)){
+  setMessage(`<p data-trip-window="past"><b>Climb date has passed.</b> The planned date (${escapeHtml(targetDateText(spec.targetDate))}) is over, so no trip-window forecast applies.</p>`);
+  strip.innerHTML=weatherAlertLineMarkup(item,spec.id);return
+ }
  if(!s){setMessage(`<p>Saved trip-window summary unavailable. ${escapeHtml(item.lastError||'Refresh when online.')}</p>`);strip.innerHTML='';return}
  if(!s.available){
   const d=daysTo(spec.targetDate);setMessage(d>7?`Trip date is outside the NWS seven-day hourly horizon. Current horizon ends <b>${escapeHtml(s.horizonEnd||'unknown')}</b>.`:`No hourly periods are available for the target window yet.`);

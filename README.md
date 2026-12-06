@@ -11,7 +11,8 @@ This release includes:
 - the app's own launcher icon (`apple-touch-icon.png`, unchanged) in the hero title row in place of the ▲ glyph, keeping the hero illustration;
 - a quiet footer line `Version <version> · Released <date>`, both read from `js/version.js` (`DDMG_VERSION`, `DDMG_RELEASE_DATE`);
 - a 44px top-left **‹ Guide** control in Climb Mode that returns to the exact guide position when the guide opened Climb Mode, and otherwise opens the guide at Summit Focus;
-- no change to trip, mountain, weather, emergency, Crew, Companion, update, or storage behavior.
+- a past-trip boundary for forecasts (field-planning audit, Dec 4): once a forecast point's planned date is over, the Trip window, the Trip Intelligence cards, and the Gear Advisor say **Climb date has passed** instead of showing a trip-window forecast, asking for a refresh, or turning today's weather into gear advice for that old trip; inside the forecast window nothing changes;
+- no change to trip, mountain, emergency, Crew, Companion, update, or storage behavior.
 
 **Version 15.3.16 — Master Hardening and PWA Update Confirmation**
 
