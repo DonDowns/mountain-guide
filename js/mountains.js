@@ -92,9 +92,10 @@ function mountainRouteCard(route){
   <div class="mountain-route-facts">
    <span><b>${Number.isFinite(miles)?miles+' mi':'—'}</b>Distance</span>
    <span><b>${Number.isFinite(gain)?Number(gain).toLocaleString()+' ft':'—'}</b>Gain</span>
-   <span><b>${escapeHtml(route.commitment||'Not rated')}</b>Commitment</span>
+   <span><b>${escapeHtml(routeCommitmentRating(route)||'Not rated')}</b>Commitment</span>
    <span><b>${escapeHtml(route.water||'Not recorded')}</b>Water</span>
   </div>
+  ${start?.label?`<p class="mountain-route-start">Figures from: ${escapeHtml(start.label)}${route.startPoints.length>1?` · ${route.startPoints.length} start points in Route Intelligence`:''}</p>`:''}
   <p>${escapeHtml(route.access||'Current access information has not been recorded in this profile.')}</p>
   ${route.url?`<a href="${escapeHtml(route.url)}" target="_blank" rel="noopener">Open route source</a>`:''}
  </article>`;

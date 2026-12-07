@@ -61,8 +61,10 @@ function expeditionWeatherBindings(peak,route){
 }
 function expeditionVehicleRecommendation(route,start){
  const text=`${route?.access||''} ${start?.label||''}`.toLowerCase();
- if(/4wd|rough|high clearance|road/.test(text))return 'High-clearance vehicle recommended; verify current road conditions and driver comfort.';
- return 'Standard vehicle may be suitable; verify current trailhead road and parking conditions.';
+ /* Audit 2026-12-04, finding 2: route data writes "High-clearance" with a hyphen, and a profile with no
+    access or vehicle note does not support a "standard vehicle" suitability claim. */
+ if(/4wd|rough|high[- ]clearance|road/.test(text))return 'High-clearance vehicle recommended; verify current road conditions and driver comfort.';
+ return 'Vehicle requirement not recorded in this route profile; verify current trailhead road and parking conditions.';
 }
 function expeditionLodgingRecommendation(style,route){
  if(style==='overnight')return 'Plan trailhead/basin camp or nearby lodging; verify camping rules and water.';

@@ -313,7 +313,10 @@ function tripRouteStats(trip){
   miles:start?.miles??route?.miles??null,
   gain:start?.gain??route?.gain??null,
   cls:route?.cls||'Unknown',
+  /* `commitment` feeds tripEstimateMovingHours and is kept exactly as before (no profile has a top-level
+     commitment, so that time margin does not apply); changing it is a planning decision, not a label fix. */
   commitment:route?.commitment||'Not rated',
+  commitmentRating:routeCommitmentRating(route)||'Not rated',
   water:route?.water||'Not specified'
  };
 }
@@ -440,7 +443,7 @@ function tripRenderGeneratedPlan(){
  routeEl.innerHTML=stats.route?`
   <h4>${escapeHtml(stats.route.label)}</h4>
   <p>${escapeHtml(stats.cls)} · ${Number.isFinite(stats.miles)?stats.miles+' miles':'distance unavailable'} · ${Number.isFinite(stats.gain)?Number(stats.gain).toLocaleString()+' ft gain':'gain unavailable'}</p>
-  <p>Commitment: ${escapeHtml(stats.commitment)}. Water: ${escapeHtml(stats.water)}.</p>
+  <p>Commitment: ${escapeHtml(stats.commitmentRating)}. Water: ${escapeHtml(stats.water)}.</p>
   <p>Review current route, trailhead, access, closures, condition reports, and descent before departure.</p>`:'<p>No curated route profile is selected.</p>';
 
  const fuel=tripFuelWaterPlan(trip);

@@ -390,3 +390,58 @@ test('audit 2026-12-04 finding 1: the update draft says when there is no saved f
   expect(result.draft).toContain('Emergency: Call 911 first');
   assertNoErrors();
 });
+
+test('audit 2026-12-04 finding 2: route cards and the trip plan show the stored commitment rating and the start the figures come from',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page,{allow:[/Failed to load resource/i]});
+  await openFullGuide(page);
+  await page.locator('#mountainIntelSearch').fill('Blanca Peak');
+  const result=page.locator('#mountainIntelList [data-mountain-name="Blanca Peak"]');
+  await expect(result).toHaveCount(1);
+  await result.evaluate(element=>element.click());
+  await expect(page.locator('#mountainIntelProfile h3')).toHaveText('Blanca Peak');
+  const card=page.locator('#mountainIntelProfile .mountain-route-card').first();
+  await expect(card).toContainText('Blanca Peak — Northwest Ridge');
+  await expect(card.locator('.mountain-route-facts')).toContainText('ConsiderableCommitment');
+  await expect(card.locator('.mountain-route-facts')).not.toContainText('Not rated');
+  await expect(card.locator('.mountain-route-start')).toHaveText('Figures from: 8,000 ft — 2WD / sedan limit · 3 start points in Route Intelligence');
+  await expect(card.locator('.mountain-route-facts')).toContainText('17 mi');
+  const plan=await page.evaluate(()=>{
+    const trip={routeId:'elli3',startPointId:'8800'};
+    const stats=tripRouteStats(trip);
+    return {rating:stats.commitmentRating,miles:stats.miles,gain:stats.gain,hours:tripEstimateMovingHours(trip),
+      expedition:expeditionPlanningHours(riRouteById('elli3'),riRouteById('elli3').startPoints.find(s=>s.id==='8800'),'normal'),
+      none:routeCommitmentRating({risk:{}})};
+  });
+  /* Labels change; planning-hour math does not: (15.25/2 + 6000/2000) x 1.2 Class 3 = 12.75 -> 13, no commitment margin. */
+  expect(plan).toEqual({rating:'Considerable',miles:15.25,gain:6000,hours:13,expedition:13,none:''});
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 finding 2: approach copy uses the stored route figures and vehicle wording follows the route data',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page,{allow:[/Failed to load resource/i]});
+  await openFullGuide(page);
+  const timeline=await page.locator('.timeline').filter({hasText:'Begin approach.'}).textContent();
+  expect(timeline).toContain('8.5 miles and 3,100 ft gain from about 8,800 ft');
+  expect(timeline).toContain('11.25 miles and 3,900 ft from about 8,000 ft');
+  expect(timeline).not.toContain('2,950–3,750 ft gain');
+  const stored=await page.evaluate(()=>riRouteById('como0').startPoints.map(s=>[s.id,s.miles,s.gain]));
+  expect(stored).toEqual([['8000',11.25,3900],['8800',8.5,3100]]);
+  const vehicle=await page.evaluate(()=>{
+    const r=id=>riRouteById(id);
+    const sp=(id,sid)=>r(id).startPoints.find(s=>s.id===sid);
+    return {
+      castleHigh:expeditionVehicleRecommendation(r('cast1'),sp('cast1','11200')),
+      comoSuv:expeditionVehicleRecommendation(r('como0'),sp('como0','8800')),
+      wilsonNoData:expeditionVehicleRecommendation(r('mwil6'),null),
+      preferredCastle:expeditionPreferredStart(r('cast1'),'day')?.id
+    };
+  });
+  expect(vehicle.preferredCastle).toBe('11200');
+  expect(vehicle.castleHigh).toMatch(/^High-clearance vehicle recommended/);
+  expect(vehicle.comoSuv).toMatch(/^High-clearance vehicle recommended/);
+  expect(vehicle.wilsonNoData).toMatch(/^Vehicle requirement not recorded in this route profile/);
+  expect(Object.values(vehicle).join(' ')).not.toContain('Standard vehicle may be suitable');
+  assertNoErrors();
+});
