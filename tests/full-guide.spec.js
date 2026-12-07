@@ -354,28 +354,39 @@ test('audit 2026-12-04 finding 1 control: inside the trip window the draft and C
   assertNoErrors();
 });
 
-test('audit 2026-12-04 finding 1: the update draft says when there is no saved forecast or the saved one is older than six hours',async({page})=>{
+test('audit 2026-12-04 finding 1: the update draft says when there is no saved forecast or the saved one is older than six hours or offline',async({page})=>{
+  /* Pure helper checks on synthetic forecast objects. Stale data is not written to storage, because the app
+     auto-refreshes saved data older than 30 minutes and would replace it mid-test (WebKit desktop race). */
   await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
   await seedApp(page);
-  await page.addInitScript(()=>{
-    const key='ddmg-v4-weather',weather=JSON.parse(localStorage.getItem(key)||'{}');
-    const old=new Date(Date.now()-8*3_600_000).toISOString();
-    Object.values(weather).forEach(item=>{item.fetchedAt=old});
-    delete weather.lake;
-    localStorage.setItem(key,JSON.stringify(weather));
-  });
   const assertNoErrors=captureBrowserErrors(page);
   await openFullGuide(page);
-  const helper=await page.evaluate(()=>({
-    none:DDMG_EMERGENCY.forecastStatus(null),
-    stale:DDMG_EMERGENCY.forecastStatus(JSON.parse(localStorage.getItem('ddmg-v4-weather')).blanca),
-    offline:DDMG_EMERGENCY.forecastStatus(JSON.parse(localStorage.getItem('ddmg-v4-weather')).blanca,{online:false})
-  }));
-  expect(helper.none).toBe('No saved forecast on this device');
-  expect(helper.stale).toContain('(older than six hours)');
-  expect(helper.offline).toContain('Saved offline');
-  expect(helper.offline).toContain('not confirmed current');
-  expect(await emergencyDraft(page)).toContain('(older than six hours)');
-  await expect(page.locator('#commandWeatherSnapshot')).toContainText('No saved forecast on this device');
+  const result=await page.evaluate(()=>{
+    const stale={fetchedAt:new Date(Date.now()-8*3_600_000).toISOString()};
+    const failedNone={lastError:'TypeError: Failed to fetch',failedAt:new Date(Date.now()-60_000).toISOString()};
+    const objective=DDMG_CONFIG.focusObjectives.blanca;
+    return {
+      none:DDMG_EMERGENCY.forecastStatus(null),
+      failedNone:DDMG_EMERGENCY.forecastStatus(failedNone),
+      stale:DDMG_EMERGENCY.forecastStatus(stale,{online:true}),
+      offline:DDMG_EMERGENCY.forecastStatus(stale,{online:false}),
+      past:DDMG_EMERGENCY.forecastStatus(null,{date:'2026-08-19'}),
+      sameDay:DDMG_EMERGENCY.forecastStatus(null,{date:'2026-08-21'}),
+      parity:['2026-08-19','2026-08-20','2026-08-21','2026-08-22'].map(date=>[targetDatePassed({targetDate:date}),DDMG_EMERGENCY.forecastStatus(null,{date}).includes('Climb date has passed')]),
+      draft:DDMG_EMERGENCY.buildUpdate({objective,forecast:stale,trip:null,note:''})
+    };
+  });
+  expect(result.none).toBe('No saved forecast on this device');
+  expect(result.failedNone).toMatch(/^Latest refresh failed .*; no saved forecast on this device$/);
+  expect(result.stale).toMatch(/^Last successful refresh .* \(older than six hours\)$/);
+  expect(result.offline).toContain('Saved offline');
+  expect(result.offline).toContain('not confirmed current');
+  expect(result.offline).not.toContain('older than six hours');
+  expect(result.past).toContain('Climb date has passed (Aug 19, 2026)');
+  expect(result.sameDay).not.toContain('Climb date has passed');
+  for(const [core,shared] of result.parity)expect(shared,'same past-date boundary as core.js targetDatePassed').toBe(core);
+  expect(result.draft).toContain('Forecast: Last successful refresh');
+  expect(result.draft).toContain('(older than six hours)');
+  expect(result.draft).toContain('Emergency: Call 911 first');
   assertNoErrors();
 });
