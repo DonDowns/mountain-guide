@@ -1,4 +1,4 @@
-/* Version 15.3.15 compatibility and emergency-section bindings. */
+/* Version 15.3.15 compatibility and emergency-section bindings; 15.3.17 footer release date. */
 (()=>{
 'use strict';
 const V=window.DDMG_CONFIG?.version||window.DDMG_VERSION||'unknown';
@@ -81,6 +81,125 @@ function bindEmergencySection(){
 function init(){
  bindPersistentDisclosures();bindEmergencySection();
  window.DDMG_ROAD50?.refresh();document.documentElement.dataset.appVersion=V;
+ bindReleaseDate();
+}
+function bindReleaseDate(){
+ const m=String(globalThis.DDMG_RELEASE_DATE||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return;
+ const month=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1];if(!month)return;
+ const label=`${month} ${Number(m[3])}, ${m[1]}`;
+ document.querySelectorAll('[data-app-release-date]').forEach(el=>{el.textContent=label});
+ document.querySelectorAll('[data-app-release-wrap]').forEach(el=>{el.hidden=false});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+
+/* Floating buttons yield to protected controls (Emergency calls; Home weather refresh and location). */
+(()=>{
+ const PROTECTED=['#emergencyLocalCard .emergency-contact-actions a','#heroWeatherRefresh','#heroWeatherLocation'];
+ const FABS=['.focus-fab-wrap','.ai-fab-wrap'];
+ const GAP=8;let queued=false;
+ const visibleRect=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight?r:null};
+ const overlaps=(a,b)=>a.left<b.right+GAP&&a.right>b.left-GAP&&a.top<b.bottom+GAP&&a.bottom>b.top-GAP;
+ const fabButton=wrap=>wrap.querySelector('button')||wrap;
+ const protectedEls=()=>{const list=[];PROTECTED.forEach(selector=>document.querySelectorAll(selector).forEach(el=>list.push(el)));return list};
+ // One IntersectionObserver per button, whose root box is that button's own area (plus GAP).
+ // It reports whenever a protected control enters or leaves that area for any reason, including
+ // position-only shifts (late images, web fonts, CSSOM changes, a sibling resizing) that change no
+ // DOM attribute, size, scroll or viewport and so reach no other listener here.
+ const zones=new Map();
+ const zoneKey=r=>[r.top,r.right,r.bottom,r.left].map(Math.round).join(',');
+ function zoneFor(wrap){
+  const r=fabButton(wrap).getBoundingClientRect();
+  const key=r.width>0&&r.height>0?zoneKey(r):'';
+  const zone=zones.get(wrap);
+  if(zone&&zone.key===key){protectedEls().forEach(el=>{if(!zone.seen.has(el)){zone.seen.add(el);zone.io.observe(el)}});return}
+  if(zone)zone.io.disconnect();
+  zones.delete(wrap);
+  if(!key||!('IntersectionObserver' in window))return;
+  const w=document.documentElement.clientWidth||window.innerWidth,h=document.documentElement.clientHeight||window.innerHeight;
+  const px=n=>`${Math.round(n)}px`;
+  const margin=[-(r.top-GAP),-(w-r.right-GAP),-(h-r.bottom-GAP),-(r.left-GAP)].map(px).join(' ');
+  let io;
+  try{io=new IntersectionObserver(queue,{rootMargin:margin,threshold:[0]})}catch(e){return}
+  const seen=new WeakSet();
+  protectedEls().forEach(el=>{seen.add(el);io.observe(el)});
+  zones.set(wrap,{key,io,seen});
+ }
+ function update(){
+  queued=false;
+  const targets=[];
+  protectedEls().forEach(el=>{if(el.hidden)return;const r=visibleRect(el);if(r)targets.push(r)});
+  FABS.forEach(selector=>{
+   const wrap=document.querySelector(selector);if(!wrap)return;
+   const r=fabButton(wrap).getBoundingClientRect();
+   const hit=r.width>0&&r.height>0&&targets.some(t=>overlaps(r,t));
+   if(wrap.classList.contains('fab-yield')!==hit)wrap.classList.toggle('fab-yield',hit);
+   zoneFor(wrap);
+  });
+ }
+ function queue(){if(!queued){queued=true;requestAnimationFrame(update)}}
+ window.addEventListener('scroll',queue,{passive:true});
+ window.addEventListener('resize',queue);
+ window.addEventListener('hashchange',queue);
+ window.addEventListener('load',queue);
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',queue);
+ // Content that renders later (weather, contacts, banners) can move a protected control under a button without any scroll.
+ const watch=()=>{
+  if('MutationObserver' in window)new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden','open']});
+  if('ResizeObserver' in window){const ro=new ResizeObserver(queue);ro.observe(document.documentElement);PROTECTED.forEach(selector=>document.querySelectorAll(selector).forEach(el=>ro.observe(el)))}
+  queue();
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
+ window.DDMG_FAB_YIELD={update};
+})();
+
+/* Climb Mode Back: put the guide back at the exact position it was left from. WebKit restores the
+   scroll position before late guide content is laid out (and the guide scrolls smoothly), so it can
+   land short. The position is saved only when a plain click on the Climb Mode link actually leaves
+   the guide, and it is re-applied, instantly, only on a back/forward return straight from Climb Mode.
+   It stops as soon as the reader scrolls. js/climb.js marks the moment Climb Mode is left. */
+(()=>{
+ const KEY='ddmg-climb-return-y',LEFT='ddmg-climb-left',FRESH=10*1000,MAX_AGE=30*60*1000;
+ let pending=null;
+ const read=key=>{try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}};
+ const drop=()=>{try{sessionStorage.removeItem(KEY);sessionStorage.removeItem(LEFT)}catch{}};
+ window.addEventListener('click',event=>{
+  const link=event.target?.closest?.('a.field-launch[href="climb.html"]');
+  pending=null;
+  if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||(link.target&&link.target!=='_self'))return;
+  pending={y:Math.round(window.scrollY),t:Date.now()};
+ });
+ window.addEventListener('pagehide',()=>{
+  if(pending&&Date.now()-pending.t<5000){try{sessionStorage.setItem(KEY,JSON.stringify(pending))}catch{}}
+  pending=null;
+ });
+ const cameBack=event=>{
+  if(event.persisted)return true;
+  try{return performance.getEntriesByType('navigation')[0]?.type==='back_forward'}catch{return false}
+ };
+ window.addEventListener('pageshow',event=>{
+  const saved=read(KEY),left=read(LEFT),now=Date.now();
+  drop();
+  if(!saved||!cameBack(event)||location.hash||!Number.isFinite(saved.y)||!Number.isFinite(saved.t)||now-saved.t>MAX_AGE)return;
+  if(!left||!Number.isFinite(left.t)||now-left.t>FRESH||left.t<saved.t)return;
+  const root=document.documentElement,target=Math.max(0,saved.y),started=performance.now();let stopped=false,steady=0;
+  const stop=()=>{stopped=true};
+  ['wheel','touchstart','keydown','pointerdown'].forEach(type=>window.addEventListener(type,stop,{once:true,passive:true,capture:true}));
+  const apply=()=>{
+   if(stopped||Math.abs(window.scrollY-target)<=2)return;
+   const previous=root.style.scrollBehavior;root.style.scrollBehavior='auto';
+   window.scrollTo(0,target);
+   root.style.scrollBehavior=previous;
+  };
+  const check=()=>{
+   if(stopped)return;
+   apply();
+   steady=Math.abs(window.scrollY-target)<=2?steady+1:0;
+   const elapsed=performance.now()-started;
+   if((steady>=4&&elapsed>=600)||elapsed>2500){stopped=true;return}
+   setTimeout(check,100);
+  };
+  apply();requestAnimationFrame(check);
+  if(document.readyState!=='complete')window.addEventListener('load',apply,{once:true});
+ });
 })();

@@ -1,8 +1,20 @@
-# Don Downs Mountain Guide — Version 15.3.16
+# Don Downs Mountain Guide — Version 15.3.17
 
-A private-use, offline-capable Colorado mountain planning and summit-history web app. Version 15.3.16 hardens the master release baseline and makes installed-PWA updates visible, explicit, retryable, and diagnosable with persistent post-activation confirmation across reload while preserving the complete offline release and device-local data.
+A private-use, offline-capable Colorado mountain planning and summit-history web app. Version 15.3.17 adds the launcher icon to the hero title row, a footer release date, and a top-left Back control in Climb Mode on top of Version 15.3.16, which hardens the master release baseline and makes installed-PWA updates visible, explicit, retryable, and diagnosable with persistent post-activation confirmation across reload while preserving the complete offline release and device-local data.
 
 ## Current release
+
+**Version 15.3.17 — Header Icon, Footer Release Date, and Climb Mode Back**
+
+This release includes:
+
+- the app's own launcher icon (`apple-touch-icon.png`, unchanged) in the hero title row in place of the ▲ glyph, keeping the hero illustration;
+- a quiet footer line `Version <version> · Released <date>`, both read from `js/version.js` (`DDMG_VERSION`, `DDMG_RELEASE_DATE`);
+- a 44px top-left **‹ Guide** control in Climb Mode that returns to the exact guide position when the guide opened Climb Mode, and otherwise opens the guide at Summit Focus;
+- a past-trip boundary for forecasts (field-planning audit, Dec 4): once a forecast point's planned date is over, the Trip window, the Trip Intelligence cards, and the Gear Advisor say **Climb date has passed** instead of showing a trip-window forecast, asking for a refresh, or turning today's weather into gear advice for that old trip; inside the forecast window nothing changes;
+- one forecast timestamp/state wording (same audit, finding 1): the emergency update draft and the Command Center weather list say whether the saved forecast is current, older than six hours, saved offline, from a failed refresh, or missing, with the last successful refresh time; the update draft also says when the climb date has passed. The Command Center no longer says "not loaded" for a saved forecast;
+- route data consistency (same audit, finding 2): Mountain Intelligence route cards and the trip plan show the commitment rating stored in the route data (they said "Not rated"), and each route card names the start point its figures come from; the Lake Como approach line uses the stored 14ers.com figures; the expedition vehicle note recognizes "High-clearance" starts and no longer calls a standard vehicle suitable when the route data records no vehicle requirement. Planning-hour estimates are unchanged;
+- no change to trip, mountain, emergency, Crew, Companion, update, or storage behavior.
 
 **Version 15.3.16 — Master Hardening and PWA Update Confirmation**
 
@@ -188,13 +200,16 @@ Recommended commit message:
 
 After deployment:
 
-1. Confirm the footer and Version / About section display **Version 15.3.16**.
+1. Confirm the footer and Version / About section display **Version 15.3.17**, and the footer shows the release date.
 2. Open Climb Mode and confirm the selected objective and forecast state are correct.
 3. Enter the personal emergency contact locally on the intended phone.
 4. Confirm SMS and email drafts open correctly.
 5. Relaunch both pages in Airplane Mode.
 
 ## Release history
+
+### Version 15.3.17
+Adds the launcher icon to the hero title row, a footer release date from `js/version.js`, and a 44px top-left Back control in Climb Mode without changing data, safety, or service-worker strategy.
 
 ### Version 15.3.16
 Hardens the master v1 release baseline, persists post-activation update installation confirmation across controllerchange reload, displays explicit installation confirmation before returning to the normal Up to date state, and verifies all 58 Colorado 14er summits, Climb Mode, and safety invariants across the full test matrix.

@@ -211,3 +211,237 @@ test('count-only cached alerts are visibly non-actionable',async({page,request})
   await expect(fallback).toContainText('Details unavailable');
   assertNoErrors();
 });
+
+test('hero title row shows the launcher icon and the footer shows version and release date',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const icon=page.locator('.hero-brand img.brand-icon');
+  await expect(icon).toHaveAttribute('src','apple-touch-icon.png');
+  await expect.poll(()=>icon.evaluate(img=>img.complete&&img.naturalWidth)).toBe(180);
+  const iconBox=await icon.boundingBox();
+  expect(Math.round(iconBox.width)).toBe(40);
+  await expect(page.locator('.footer .build-stamp')).toHaveText(new RegExp(`^Don Downs Mountain Guide · Version ${APP_VERSION.replaceAll('.','\\.')} · Released [A-Z][a-z]{2} \\d{1,2}, \\d{4}$`));
+  await page.locator('#page-footer').scrollIntoViewIfNeeded();
+  await expect(page.locator('.footer .build-stamp')).toBeVisible();
+  if(test.info().project.name.includes('mobile'))await expectNoHorizontalOverflow(page);
+  assertNoErrors();
+});
+
+async function seedColdWindyWeather(page){
+  await page.addInitScript(()=>{
+    const key='ddmg-v4-weather',weather=JSON.parse(localStorage.getItem(key)||'{}');
+    Object.values(weather).forEach(item=>{
+      (item.upcoming||[]).forEach(period=>{period.temp=20;period.windMph=40});
+      if(item.current){item.current.temp=20;item.current.windMph=40}
+      if(item.trip){item.trip.minTemp=18;item.trip.maxTemp=24;item.trip.maxWind=40}
+    });
+    localStorage.setItem(key,JSON.stringify(weather));
+  });
+}
+
+test('audit 2026-12-04: a past trip gets no trip-window forecast, refresh prompt, or forecast-driven gear advice',async({page})=>{
+  /* Lake Como points are dated Aug 21–24, 2026; the real clock is after that, so these are past trips. */
+  await seedApp(page);
+  await seedColdWindyWeather(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const advisor=page.locator('#gearAdvisorList');
+  await expect(advisor).toContainText('Trip dates have passed');
+  await expect(advisor).not.toContainText('Cold margin');
+  await expect(advisor).not.toContainText('Wind margin');
+  await expect(advisor).not.toContainText('No saved trip forecast loaded');
+  await expect(advisor).not.toContainText('Some saved forecasts are older');
+  for(const id of ['lake','blanca','ellingwood','lindsey']){
+    const card=page.locator(`#wx-${id}`);
+    await expect(card).toContainText('Climb date has passed');
+    await expect(card).not.toContainText('18–24°F');
+    await expect(card).not.toContainText('No hourly periods are available');
+    await expect(card).not.toContainText('Tap Refresh Trip Intelligence');
+  }
+  await page.locator('[data-weather-mode="trip"]').evaluate(element=>element.click());
+  const hero=page.locator('#heroWeatherBody');
+  await expect(hero).toContainText('Climb date has passed');
+  await expect(hero).toContainText('Aug 23, 2026');
+  await expect(hero).not.toContainText('Refresh again later');
+  await expect(hero).not.toContainText('18–24°F');
+  await page.locator('[data-weather-mode="now"]').evaluate(element=>element.click());
+  await expect(hero).toContainText('20°');
+  await expectNoHorizontalOverflow(page);
+  assertNoErrors();
+});
+
+test('audit 2026-12-04: a past trip card with a failed refresh and no saved forecast shows both the failure and the passed date',async({page})=>{
+  await seedApp(page,{failed:true});
+  await page.addInitScript(()=>{
+    const key='ddmg-v4-weather',weather=JSON.parse(localStorage.getItem(key)||'{}');
+    weather.lake={lastError:'TypeError: Failed to fetch',failedAt:new Date().toISOString()};
+    localStorage.setItem(key,JSON.stringify(weather));
+  });
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const card=page.locator('#wx-lake');
+  await expect(card.locator('.freshness')).toHaveText('Refresh failed');
+  await expect(card).toContainText('Latest refresh failed');
+  await expect(card).toContainText('Current conditions are not confirmed');
+  await expect(card).toContainText('Climb date has passed');
+  await expect(card).not.toContainText('Tap Refresh Trip Intelligence');
+  const blanca=page.locator('#wx-blanca');
+  await expect(blanca).toContainText('Showing saved/cached weather');
+  await expect(blanca).toContainText('Climb date has passed');
+  await page.locator('#heroWeatherLocation').selectOption('lake');
+  await page.locator('[data-weather-mode="trip"]').evaluate(element=>element.click());
+  await expect(page.locator('#heroWeatherBody')).toContainText('Climb date has passed');
+  await expect(page.locator('#heroWeatherBody')).not.toContainText('Refreshing automatically');
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 control: inside the trip forecast window the saved forecast still drives trip display and gear advice',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
+  await seedApp(page);
+  await seedColdWindyWeather(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const advisor=page.locator('#gearAdvisorList');
+  await expect(advisor).toContainText('Cold margin');
+  await expect(advisor).toContainText('Wind margin');
+  await expect(advisor).not.toContainText('Trip dates have passed');
+  await expect(page.locator('#wx-blanca')).toContainText('18–24°F');
+  await expect(page.locator('#wx-blanca')).not.toContainText('Climb date has passed');
+  await page.locator('[data-weather-mode="trip"]').evaluate(element=>element.click());
+  await expect(page.locator('#heroWeatherBody')).toContainText('18–24°F');
+  assertNoErrors();
+});
+
+async function emergencyDraft(page){
+  return decodeURIComponent(await page.locator('#emergencyTextVonda').getAttribute('href'));
+}
+
+test('audit 2026-12-04 finding 1: the update draft and Command Center carry the same failed-refresh state and the past date',async({page})=>{
+  /* Real clock is after the Aug 2026 trip; every saved point has a failed latest refresh. */
+  await seedApp(page,{failed:true});
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const draft=await emergencyDraft(page);
+  expect(draft).toContain('Forecast: Latest refresh failed');
+  expect(draft).toContain('cached forecast from the last successful refresh');
+  expect(draft).toContain('current conditions not confirmed');
+  expect(draft).toContain('Climb date has passed');
+  expect(draft).not.toContain('Forecast at last refresh');
+  const snapshot=page.locator('#commandWeatherSnapshot');
+  await expect(snapshot).toContainText('Climb date has passed');
+  await expect(snapshot).toContainText('Latest refresh failed');
+  await expect(snapshot).toContainText('current conditions not confirmed');
+  await expect(snapshot).not.toContainText('not loaded in this session');
+  await expect(page.locator('#heroWeatherAge')).toContainText('Latest refresh failed');
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 finding 1 control: inside the trip window the draft and Command Center show the last successful refresh and no passed date',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const draft=await emergencyDraft(page);
+  expect(draft).toMatch(/Forecast: Last successful refresh [A-Z][a-z]{2} \d{1,2}, 2026/);
+  expect(draft).not.toContain('Climb date has passed');
+  expect(draft).not.toContain('Latest refresh failed');
+  expect(draft).not.toContain('older than six hours');
+  const snapshot=page.locator('#commandWeatherSnapshot');
+  await expect(snapshot).toContainText('Last successful refresh');
+  await expect(snapshot).not.toContainText('not loaded in this session');
+  await expect(snapshot).not.toContainText('Climb date has passed');
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 finding 1: the update draft says when there is no saved forecast or the saved one is older than six hours or offline',async({page})=>{
+  /* Pure helper checks on synthetic forecast objects. Stale data is not written to storage, because the app
+     auto-refreshes saved data older than 30 minutes and would replace it mid-test (WebKit desktop race). */
+  await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const result=await page.evaluate(()=>{
+    const stale={fetchedAt:new Date(Date.now()-8*3_600_000).toISOString()};
+    const failedNone={lastError:'TypeError: Failed to fetch',failedAt:new Date(Date.now()-60_000).toISOString()};
+    const objective=DDMG_CONFIG.focusObjectives.blanca;
+    return {
+      none:DDMG_EMERGENCY.forecastStatus(null),
+      failedNone:DDMG_EMERGENCY.forecastStatus(failedNone),
+      stale:DDMG_EMERGENCY.forecastStatus(stale,{online:true}),
+      offline:DDMG_EMERGENCY.forecastStatus(stale,{online:false}),
+      past:DDMG_EMERGENCY.forecastStatus(null,{date:'2026-08-19'}),
+      sameDay:DDMG_EMERGENCY.forecastStatus(null,{date:'2026-08-21'}),
+      parity:['2026-08-19','2026-08-20','2026-08-21','2026-08-22'].map(date=>[targetDatePassed({targetDate:date}),DDMG_EMERGENCY.forecastStatus(null,{date}).includes('Climb date has passed')]),
+      draft:DDMG_EMERGENCY.buildUpdate({objective,forecast:stale,trip:null,note:''})
+    };
+  });
+  expect(result.none).toBe('No saved forecast on this device');
+  expect(result.failedNone).toMatch(/^Latest refresh failed .*; no saved forecast on this device$/);
+  expect(result.stale).toMatch(/^Last successful refresh .* \(older than six hours\)$/);
+  expect(result.offline).toContain('Saved offline');
+  expect(result.offline).toContain('not confirmed current');
+  expect(result.offline).not.toContain('older than six hours');
+  expect(result.past).toContain('Climb date has passed (Aug 19, 2026)');
+  expect(result.sameDay).not.toContain('Climb date has passed');
+  for(const [core,shared] of result.parity)expect(shared,'same past-date boundary as core.js targetDatePassed').toBe(core);
+  expect(result.draft).toContain('Forecast: Last successful refresh');
+  expect(result.draft).toContain('(older than six hours)');
+  expect(result.draft).toContain('Emergency: Call 911 first');
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 finding 2: route cards and the trip plan show the stored commitment rating and the start the figures come from',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page,{allow:[/Failed to load resource/i]});
+  await openFullGuide(page);
+  await page.locator('#mountainIntelSearch').fill('Blanca Peak');
+  const result=page.locator('#mountainIntelList [data-mountain-name="Blanca Peak"]');
+  await expect(result).toHaveCount(1);
+  await result.evaluate(element=>element.click());
+  await expect(page.locator('#mountainIntelProfile h3')).toHaveText('Blanca Peak');
+  const card=page.locator('#mountainIntelProfile .mountain-route-card').first();
+  await expect(card).toContainText('Blanca Peak — Northwest Ridge');
+  await expect(card.locator('.mountain-route-facts')).toContainText('ConsiderableCommitment');
+  await expect(card.locator('.mountain-route-facts')).not.toContainText('Not rated');
+  await expect(card.locator('.mountain-route-start')).toHaveText('Figures from: 8,000 ft — 2WD / sedan limit · 3 start points in Route Intelligence');
+  await expect(card.locator('.mountain-route-facts')).toContainText('17 mi');
+  const plan=await page.evaluate(()=>{
+    const trip={routeId:'elli3',startPointId:'8800'};
+    const stats=tripRouteStats(trip);
+    return {rating:stats.commitmentRating,miles:stats.miles,gain:stats.gain,hours:tripEstimateMovingHours(trip),
+      expedition:expeditionPlanningHours(riRouteById('elli3'),riRouteById('elli3').startPoints.find(s=>s.id==='8800'),'normal'),
+      none:routeCommitmentRating({risk:{}})};
+  });
+  /* Labels change; planning-hour math does not: (15.25/2 + 6000/2000) x 1.2 Class 3 = 12.75 -> 13, no commitment margin. */
+  expect(plan).toEqual({rating:'Considerable',miles:15.25,gain:6000,hours:13,expedition:13,none:''});
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 finding 2: approach copy uses the stored route figures and vehicle wording follows the route data',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page,{allow:[/Failed to load resource/i]});
+  await openFullGuide(page);
+  const timeline=await page.locator('.timeline').filter({hasText:'Begin approach.'}).textContent();
+  expect(timeline).toContain('8.5 miles and 3,100 ft gain from about 8,800 ft');
+  expect(timeline).toContain('11.25 miles and 3,900 ft from about 8,000 ft');
+  expect(timeline).not.toContain('2,950–3,750 ft gain');
+  const stored=await page.evaluate(()=>riRouteById('como0').startPoints.map(s=>[s.id,s.miles,s.gain]));
+  expect(stored).toEqual([['8000',11.25,3900],['8800',8.5,3100]]);
+  const vehicle=await page.evaluate(()=>{
+    const r=id=>riRouteById(id);
+    const sp=(id,sid)=>r(id).startPoints.find(s=>s.id===sid);
+    return {
+      castleHigh:expeditionVehicleRecommendation(r('cast1'),sp('cast1','11200')),
+      comoSuv:expeditionVehicleRecommendation(r('como0'),sp('como0','8800')),
+      wilsonNoData:expeditionVehicleRecommendation(r('mwil6'),null),
+      preferredCastle:expeditionPreferredStart(r('cast1'),'day')?.id
+    };
+  });
+  expect(vehicle.preferredCastle).toBe('11200');
+  expect(vehicle.castleHigh).toMatch(/^High-clearance vehicle recommended/);
+  expect(vehicle.comoSuv).toMatch(/^High-clearance vehicle recommended/);
+  expect(vehicle.wilsonNoData).toMatch(/^Vehicle requirement not recorded in this route profile/);
+  expect(Object.values(vehicle).join(' ')).not.toContain('Standard vehicle may be suitable');
+  assertNoErrors();
+});

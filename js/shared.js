@@ -230,6 +230,26 @@
     const d=new Date(value);
     return Number.isNaN(d.getTime())?'Saved forecast timestamp unavailable':new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(d);
   };
+  /* Field-planning audit 2026-12-04, finding 1: one forecast timestamp/state wording for the update draft and
+     the Command Center, matching the hero and Trip Intelligence (failed / offline / older than six hours / none),
+     and the same past-date boundary as core.js targetDatePassed (more than one day after the planned date, MT). */
+  const datePassed=(value)=>{
+    if(!value)return false;
+    const t=new Date(`${value}T00:00:00-06:00`).getTime();
+    return Number.isFinite(t)&&(t-Date.now())/86400000< -1;
+  };
+  const forecastStatus=(forecast,{date='',online=navigator.onLine}={})=>{
+    const parts=[];
+    if(forecast?.fetchedAt){
+      const ageH=(Date.now()-new Date(forecast.fetchedAt).getTime())/36e5;
+      if(forecast.lastError)parts.push(`Latest refresh failed ${stampLabel(forecast.failedAt)}; showing the cached forecast from the last successful refresh ${stampLabel(forecast.fetchedAt)}; current conditions not confirmed`);
+      else if(!online)parts.push(`Saved offline; last successful refresh ${stampLabel(forecast.fetchedAt)}; may be stale and not confirmed current`);
+      else parts.push(`Last successful refresh ${stampLabel(forecast.fetchedAt)}${Number.isFinite(ageH)&&ageH>6?' (older than six hours)':''}`);
+    }else if(forecast?.lastError)parts.push(`Latest refresh failed ${stampLabel(forecast.failedAt)}; no saved forecast on this device`);
+    else parts.push('No saved forecast on this device');
+    if(datePassed(date))parts.push(`Climb date has passed (${dateLabel(date)}); no trip-window forecast applies`);
+    return parts.join('. ');
+  };
   const buildUpdate=({objective,forecast,trip,note=''})=>{
     const obj=objective||{};
     const areas=emergencyAreasFor(obj);
@@ -250,7 +270,7 @@
         if(area.officeDisplay)lines.push(`${area.county} ${area.officeLabel||'sheriff’s office'}: ${area.officeDisplay}`);
       });
     }
-    lines.push(`Forecast at last refresh: ${stampLabel(forecast?.fetchedAt)}`);
+    lines.push(`Forecast: ${forecastStatus(forecast,{date:obj.date||trip?.climbDate})}`);
     if(note.trim())lines.push(`Status / location note: ${note.trim()}`);
     else lines.push('Status / location note: Add current status or location before sending.');
     lines.push('Saved planning information only—not a live safety confirmation.');
@@ -261,7 +281,7 @@
     return `sms:${phone||''}${separator}body=${encodeURIComponent(body)}`;
   };
   const emailHref=(email,subject,body)=>`mailto:${email||''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  window.DDMG_EMERGENCY=Object.freeze({emergencyAreaFor,emergencyAreasFor,emergencyGuidanceFor,buildUpdate,smsHref,emailHref,dateLabel,stampLabel,readLocalContact,saveLocalContact,clearLocalContact});
+  window.DDMG_EMERGENCY=Object.freeze({emergencyAreaFor,emergencyAreasFor,emergencyGuidanceFor,buildUpdate,forecastStatus,smsHref,emailHref,dateLabel,stampLabel,readLocalContact,saveLocalContact,clearLocalContact});
   const applyVersion=()=>document.querySelectorAll('[data-app-version]').forEach(el=>{el.textContent=config.version});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyVersion,{once:true});else applyVersion();
 })();
