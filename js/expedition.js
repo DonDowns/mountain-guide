@@ -37,7 +37,9 @@ function expeditionPlanningHours(route,start,posture){
  const gain=start?.gain??route?.gain??0;
  let hours=(miles/2)+(gain/2000);
  if(/Class 3|Class 4/.test(route?.cls||''))hours*=1.2;
- if(/Considerable|High|Extreme/i.test(route?.commitment||''))hours*=1.15;
+ /* Don, 2026-12-07 12:09 PM MT (finding 2, item 5): Considerable-or-higher commitment gets the x1.15 margin, read
+    from the stored rating (risk.commitment). The 11:00 / 11:30 auto-turnaround caps below are unchanged. */
+ if(/Considerable|High|Extreme/i.test(routeCommitmentRating(route)))hours*=1.15;
  const modifier=posture==='fast'?.86:posture==='conservative'?1.14:1;
  return Math.max(2,Math.round(hours*modifier*2)/2);
 }

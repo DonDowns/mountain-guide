@@ -413,8 +413,9 @@ test('audit 2026-12-04 finding 2: route cards and the trip plan show the stored 
       expedition:expeditionPlanningHours(riRouteById('elli3'),riRouteById('elli3').startPoints.find(s=>s.id==='8800'),'normal'),
       none:routeCommitmentRating({risk:{}})};
   });
-  /* Labels change; planning-hour math does not: (15.25/2 + 6000/2000) x 1.2 Class 3 = 12.75 -> 13, no commitment margin. */
-  expect(plan).toEqual({rating:'Considerable',miles:15.25,gain:6000,hours:13,expedition:13,none:''});
+  /* Don, 2026-12-07 (item 5): Considerable commitment adds the x1.15 margin.
+     (15.25/2 + 6000/2000) x 1.2 Class 3 x 1.15 = 14.66 -> 14.5 (was 13 without the margin). */
+  expect(plan).toEqual({rating:'Considerable',miles:15.25,gain:6000,hours:14.5,expedition:14.5,none:''});
   assertNoErrors();
 });
 
@@ -443,6 +444,43 @@ test('audit 2026-12-04 finding 2: approach copy uses the stored route figures an
   expect(vehicle.comoSuv).toMatch(/^High-clearance vehicle recommended/);
   expect(vehicle.wilsonNoData).toMatch(/^Vehicle requirement not recorded in this route profile/);
   expect(Object.values(vehicle).join(' ')).not.toContain('Standard vehicle may be suitable');
+  assertNoErrors();
+});
+
+test('Don 2026-12-07 item 5: Considerable-or-higher commitment adds the x1.15 margin; turnaround caps unchanged',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page,{allow:[/Failed to load resource/i]});
+  await openFullGuide(page);
+  const out=await page.evaluate(()=>{
+    const plan=(id,style,posture)=>{
+      const route=riRouteById(id);
+      const start=expeditionRecommendedStart(route,style,'',posture);
+      return {hours:expeditionPlanningHours(route,expeditionPreferredStart(route,style),posture),start,
+        turn:expeditionRecommendedTurnaround(route,style,start,posture)};
+    };
+    const blancaTrip={routeId:'blan1',startPointId:'8800',plannedStart:'04:15',turnaround:'11:30'};
+    return {
+      blancaDay:plan('blan1','day','normal'),
+      blancaOvernightConservative:plan('blan1','overnight','conservative'),
+      castleDay:plan('cast1','day','normal'),
+      humboldtLowDay:plan('humb1','day','normal'),
+      blancaTripHours:tripEstimateMovingHours(blancaTrip),
+      blancaSchedule:tripGeneratedSchedule(blancaTrip).filter(r=>r[0]==='Planning estimate').map(r=>r[1]),
+      humboldtTripHours:tripEstimateMovingHours({routeId:'humb1',startPointId:'upper'}),
+      unrated:expeditionPlanningHours({cls:'Class 2',risk:{}},{miles:10,gain:4000},'normal')
+    };
+  });
+  /* Blanca NW Ridge, 8,800 ft start: 14.25/2 + 5700/2000 = 9.975 x 1.15 = 11.47 -> 11.5 (was 10). */
+  expect(out.blancaDay).toEqual({hours:11.5,start:'04:00',turn:'11:00'});
+  expect(out.blancaOvernightConservative).toEqual({hours:15.5,start:'03:30',turn:'11:30'});
+  /* Castle 11,200 ft start: (7/2 + 3100/2000) x 1.15 = 5.81 -> 6 (was 5); turnaround 04:30 + 6 x 0.62 h. */
+  expect(out.castleDay).toEqual({hours:6,start:'04:30',turn:'08:13'});
+  /* Low commitment is unchanged. */
+  expect(out.humboldtLowDay).toEqual({hours:7.5,start:'04:30',turn:'09:09'});
+  expect(out.humboldtTripHours).toBe(7.5);
+  expect(out.blancaTripHours).toBe(11.5);
+  expect(out.blancaSchedule).toEqual(['Summit midpoint ~10:00','Route finish ~15:45']);
+  expect(out.unrated).toBe(7);
   assertNoErrors();
 });
 

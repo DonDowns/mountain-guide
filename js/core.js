@@ -2012,7 +2012,8 @@ const ROUTE_PROFILES=[{"id":"como0","label":"Lake Como Approach","peaks":["Lake 
 function riRouteById(id){return ROUTE_PROFILES.find(r=>r.id===id)||null}
 /* Field-planning audit 2026-12-04, finding 2: route profiles store the commitment rating only at
    risk.commitment. Labels read it here so Mountain Intelligence and the trip plan show the same rating as
-   Route Intelligence. Planning-hour math is deliberately left unchanged (see trips.js tripRouteStats). */
+   Route Intelligence. Since 2026-12-07 (Don's decision on item 5) the planning-hour margin reads it too
+   (trips.js tripRouteStats, expedition.js expeditionPlanningHours). */
 function routeCommitmentRating(route){
  const v=route?.risk?.commitment||route?.commitment||'';
  return RI_RISK_ORDER.includes(v)?v:'';
