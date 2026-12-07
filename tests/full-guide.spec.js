@@ -445,3 +445,33 @@ test('audit 2026-12-04 finding 2: approach copy uses the stored route figures an
   expect(Object.values(vehicle).join(' ')).not.toContain('Standard vehicle may be suitable');
   assertNoErrors();
 });
+
+test('Codex P2 on finding 2: a start labeled 2WD says so, and high-clearance wording still wins',async({page})=>{
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page,{allow:[/Failed to load resource/i]});
+  await openFullGuide(page);
+  const vehicle=await page.evaluate(()=>{
+    const r=id=>riRouteById(id);
+    const sp=(id,sid)=>r(id).startPoints.find(s=>s.id===sid);
+    return {
+      sneffels2wd:expeditionVehicleRecommendation(r('snef1'),sp('snef1','2wd')),
+      hensonCreek2wd:expeditionVehicleRecommendation(r('unco1'),sp('unco1','2wd')),
+      crestoneLower2wd:expeditionVehicleRecommendation(r('cpea2'),sp('cpea2','lower')),
+      crestoneUpper4wd:expeditionVehicleRecommendation(r('cpea2'),sp('cpea2','upper')),
+      comoSedanLimit:expeditionVehicleRecommendation(r('como0'),sp('como0','8000')),
+      syntheticRoad2wd:expeditionVehicleRecommendation({access:'Rough road to the trailhead.'},{label:'2WD parking'}),
+      sneffelsOuthouse:expeditionVehicleRecommendation(r('snef1'),sp('snef1','outhouse')),
+      noStart:expeditionVehicleRecommendation(r('mwil6'),null)
+    };
+  });
+  expect(vehicle.sneffels2wd).toMatch(/^Route data lists this as a 2WD start; verify current trailhead road and parking conditions\.$/);
+  expect(vehicle.hensonCreek2wd).toMatch(/^Route data lists this as a 2WD start/);
+  expect(vehicle.crestoneLower2wd).toMatch(/^Route data lists this as a 2WD start/);
+  expect(vehicle.crestoneUpper4wd).toMatch(/^High-clearance vehicle recommended/);
+  expect(vehicle.comoSedanLimit).toMatch(/^High-clearance vehicle recommended/);
+  expect(vehicle.syntheticRoad2wd).toMatch(/^High-clearance vehicle recommended/);
+  expect(vehicle.sneffelsOuthouse).toMatch(/^Vehicle requirement not recorded in this route profile/);
+  expect(vehicle.noStart).toMatch(/^Vehicle requirement not recorded in this route profile/);
+  expect(Object.values(vehicle).join(' ')).not.toContain('Standard vehicle may be suitable');
+  assertNoErrors();
+});

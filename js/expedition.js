@@ -64,6 +64,9 @@ function expeditionVehicleRecommendation(route,start){
  /* Audit 2026-12-04, finding 2: route data writes "High-clearance" with a hyphen, and a profile with no
     access or vehicle note does not support a "standard vehicle" suitability claim. */
  if(/4wd|rough|high[- ]clearance|road/.test(text))return 'High-clearance vehicle recommended; verify current road conditions and driver comfort.';
+ /* Codex P2 on 7bc0a317: a start the route data labels 2WD is recorded data, not "not recorded". Checked only
+    after the high-clearance branch, so any 4WD, road or clearance wording still wins. */
+ if(/\b2wd\b/i.test(start?.label||''))return 'Route data lists this as a 2WD start; verify current trailhead road and parking conditions.';
  return 'Vehicle requirement not recorded in this route profile; verify current trailhead road and parking conditions.';
 }
 function expeditionLodgingRecommendation(style,route){
