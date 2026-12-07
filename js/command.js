@@ -83,8 +83,11 @@ function commandWeatherSummary(trip){
  ids.forEach(id=>{
   const loc=locationById(id)||futurePointById(id);
   const data=weatherStore[id];
-  if(data?.summary)lines.push(`${loc?.name||id}: ${data.summary}`);
-  else if(loc)lines.push(`${loc.name}: saved/current forecast not loaded in this session`);
+  /* Same timestamp/state wording as the update draft and the hero (audit 2026-12-04, finding 1).
+     Saved points never carried a .summary, so this used to say "not loaded" even when a forecast was saved.
+     The past-date state is already the gate title above, so it is not repeated per point. */
+  const status=window.DDMG_EMERGENCY?.forecastStatus?window.DDMG_EMERGENCY.forecastStatus(data):(data?.fetchedAt?'saved forecast available':'No saved forecast on this device');
+  if(loc||data)lines.push(`${loc?.name||id}: ${status}`);
  });
  return lines.length?lines:['No summit or access weather point is bound to this trip.'];
 }

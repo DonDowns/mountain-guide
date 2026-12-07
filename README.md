@@ -12,6 +12,7 @@ This release includes:
 - a quiet footer line `Version <version> · Released <date>`, both read from `js/version.js` (`DDMG_VERSION`, `DDMG_RELEASE_DATE`);
 - a 44px top-left **‹ Guide** control in Climb Mode that returns to the exact guide position when the guide opened Climb Mode, and otherwise opens the guide at Summit Focus;
 - a past-trip boundary for forecasts (field-planning audit, Dec 4): once a forecast point's planned date is over, the Trip window, the Trip Intelligence cards, and the Gear Advisor say **Climb date has passed** instead of showing a trip-window forecast, asking for a refresh, or turning today's weather into gear advice for that old trip; inside the forecast window nothing changes;
+- one forecast timestamp/state wording (same audit, finding 1): the emergency update draft and the Command Center weather list say whether the saved forecast is current, older than six hours, saved offline, from a failed refresh, or missing, with the last successful refresh time; the update draft also says when the climb date has passed. The Command Center no longer says "not loaded" for a saved forecast;
 - no change to trip, mountain, emergency, Crew, Companion, update, or storage behavior.
 
 **Version 15.3.16 — Master Hardening and PWA Update Confirmation**

@@ -312,3 +312,70 @@ test('audit 2026-12-04 control: inside the trip forecast window the saved foreca
   await expect(page.locator('#heroWeatherBody')).toContainText('18–24°F');
   assertNoErrors();
 });
+
+async function emergencyDraft(page){
+  return decodeURIComponent(await page.locator('#emergencyTextVonda').getAttribute('href'));
+}
+
+test('audit 2026-12-04 finding 1: the update draft and Command Center carry the same failed-refresh state and the past date',async({page})=>{
+  /* Real clock is after the Aug 2026 trip; every saved point has a failed latest refresh. */
+  await seedApp(page,{failed:true});
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const draft=await emergencyDraft(page);
+  expect(draft).toContain('Forecast: Latest refresh failed');
+  expect(draft).toContain('cached forecast from the last successful refresh');
+  expect(draft).toContain('current conditions not confirmed');
+  expect(draft).toContain('Climb date has passed');
+  expect(draft).not.toContain('Forecast at last refresh');
+  const snapshot=page.locator('#commandWeatherSnapshot');
+  await expect(snapshot).toContainText('Climb date has passed');
+  await expect(snapshot).toContainText('Latest refresh failed');
+  await expect(snapshot).toContainText('current conditions not confirmed');
+  await expect(snapshot).not.toContainText('not loaded in this session');
+  await expect(page.locator('#heroWeatherAge')).toContainText('Latest refresh failed');
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 finding 1 control: inside the trip window the draft and Command Center show the last successful refresh and no passed date',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
+  await seedApp(page);
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const draft=await emergencyDraft(page);
+  expect(draft).toMatch(/Forecast: Last successful refresh [A-Z][a-z]{2} \d{1,2}, 2026/);
+  expect(draft).not.toContain('Climb date has passed');
+  expect(draft).not.toContain('Latest refresh failed');
+  expect(draft).not.toContain('older than six hours');
+  const snapshot=page.locator('#commandWeatherSnapshot');
+  await expect(snapshot).toContainText('Last successful refresh');
+  await expect(snapshot).not.toContainText('not loaded in this session');
+  await expect(snapshot).not.toContainText('Climb date has passed');
+  assertNoErrors();
+});
+
+test('audit 2026-12-04 finding 1: the update draft says when there is no saved forecast or the saved one is older than six hours',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-08-21T12:00:00-06:00'));
+  await seedApp(page);
+  await page.addInitScript(()=>{
+    const key='ddmg-v4-weather',weather=JSON.parse(localStorage.getItem(key)||'{}');
+    const old=new Date(Date.now()-8*3_600_000).toISOString();
+    Object.values(weather).forEach(item=>{item.fetchedAt=old});
+    delete weather.lake;
+    localStorage.setItem(key,JSON.stringify(weather));
+  });
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const helper=await page.evaluate(()=>({
+    none:DDMG_EMERGENCY.forecastStatus(null),
+    stale:DDMG_EMERGENCY.forecastStatus(JSON.parse(localStorage.getItem('ddmg-v4-weather')).blanca),
+    offline:DDMG_EMERGENCY.forecastStatus(JSON.parse(localStorage.getItem('ddmg-v4-weather')).blanca,{online:false})
+  }));
+  expect(helper.none).toBe('No saved forecast on this device');
+  expect(helper.stale).toContain('(older than six hours)');
+  expect(helper.offline).toContain('Saved offline');
+  expect(helper.offline).toContain('not confirmed current');
+  expect(await emergencyDraft(page)).toContain('(older than six hours)');
+  await expect(page.locator('#commandWeatherSnapshot')).toContainText('No saved forecast on this device');
+  assertNoErrors();
+});
