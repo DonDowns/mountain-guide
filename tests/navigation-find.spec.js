@@ -240,3 +240,38 @@ test('on a phone, every section heading clears the fixed top bar even with the i
   });
   expect(clipped,'headings hidden under the top bar after a jump').toEqual([]);
 });
+
+test('after a Find jump, a reader who scrolls on purpose is not pulled back to the target',async({page})=>{
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const results=await searchFor(page,'Field journal');
+  await results.first().click();
+  await expect(page).toHaveURL(/#journal$/);
+  /* As soon as the jump stops moving, the reader scrolls up 120px (inside the correction window) and pauses. */
+  const outcome=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    let last=-1;
+    for(let i=0;i<80;i++){await wait(50);if(Math.abs(scrollY-last)<1)break;last=scrollY}
+    window.dispatchEvent(new WheelEvent('wheel',{deltaY:-120,bubbles:true}));
+    window.scrollTo({top:Math.max(0,scrollY-120),behavior:'instant'});
+    const readerY=scrollY;
+    await wait(1500);
+    return {readerY,finalY:scrollY};
+  });
+  expect(Math.abs(outcome.finalY-outcome.readerY),'the page stays where the reader scrolled').toBeLessThanOrEqual(2);
+  assertNoErrors();
+});
+
+test('closing Find at once (Escape) leaves focus on the button that opened it',async({page})=>{
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const outcome=await page.evaluate(async()=>{
+    const opener=[...document.querySelectorAll('[data-open-find]')].find(button=>button.offsetParent!==null);
+    opener.click();
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    await new Promise(resolve=>setTimeout(resolve,150));
+    return {hidden:document.getElementById('findOverlay').hidden,focusedOpener:document.activeElement===opener,focusedInput:document.activeElement===document.getElementById('globalFindInput')};
+  });
+  expect(outcome).toEqual({hidden:true,focusedOpener:true,focusedInput:false});
+  assertNoErrors();
+});

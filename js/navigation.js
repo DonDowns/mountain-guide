@@ -98,15 +98,17 @@
   const status=byId('findStatus');
   if(status)status.textContent=!normalize(query)?'Suggested destinations':matches.length?`${matches.length} destination${matches.length===1?'':'s'}`:online?'No match in Mountain Guide. Try fewer words, or ask ChatGPT below.':'No match; try fewer words.';
  }
+ /* The input is focused one tick after opening; closing first (Escape or Close at once) cancels it, so focus stays on the opener. */
+ let findFocusTimer=0;
  function openFind(trigger){
   const panel=overlay();if(!panel)return;
   panel.hidden=false;panel.dataset.returnFocus=trigger?.id||'';document.body.dataset.findOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
   [...document.body.children].forEach(child=>{if(child!==panel&&child.tagName!=='SCRIPT'&&!child.inert){child.inert=true;child.dataset.findInert='true'}});
-  const input=byId('globalFindInput');if(input){input.value='';render();setTimeout(()=>input.focus(),0)}
+  const input=byId('globalFindInput');if(input){input.value='';render();clearTimeout(findFocusTimer);findFocusTimer=setTimeout(()=>{findFocusTimer=0;if(!panel.hidden)input.focus()},0)}
  }
  function closeFind({restoreFocus=true}={}){
   const panel=overlay();if(!panel||panel.hidden)return;
-  const returnId=panel.dataset.returnFocus;panel.hidden=true;document.body.style.overflow=document.body.dataset.findOverflow||'';delete document.body.dataset.findOverflow;
+  clearTimeout(findFocusTimer);findFocusTimer=0;const returnId=panel.dataset.returnFocus;panel.hidden=true;document.body.style.overflow=document.body.dataset.findOverflow||'';delete document.body.dataset.findOverflow;
   document.querySelectorAll('[data-find-inert="true"]').forEach(child=>{child.inert=false;delete child.dataset.findInert});
   if(restoreFocus&&returnId)byId(returnId)?.focus();
  }
@@ -134,15 +136,22 @@
   return card||profile;
  }
  /* A smooth jump can land short when content above it changes height during the scroll.
-    Once scrolling has stopped, a small remaining error (never a large one, so a reader who already scrolled away is left alone) is corrected without animation. */
+    Once scrolling has stopped, a small remaining error (never a large one) is corrected without animation.
+    Any reader input (touch, wheel, pointer or key) during that wait cancels the correction, so a reader who scrolls on purpose is never pulled back. */
+ const READER_INPUT=['wheel','touchstart','touchmove','pointerdown','keydown'];
+ let cancelSettle=null;
  function settleOnTarget(target){
-  let last=-1,stable=0,ticks=0;
-  const timer=setInterval(()=>{
+  if(cancelSettle)cancelSettle();
+  let last=-1,stable=0,ticks=0,timer=0;
+  const stop=()=>{clearInterval(timer);READER_INPUT.forEach(name=>window.removeEventListener(name,stop,true));if(cancelSettle===stop)cancelSettle=null};
+  cancelSettle=stop;
+  READER_INPUT.forEach(name=>window.addEventListener(name,stop,{capture:true,passive:true}));
+  timer=setInterval(()=>{
    ticks++;
    if(Math.abs(scrollY-last)<1)stable++;else stable=0;
    last=scrollY;
    if(stable<3&&ticks<40)return;
-   clearInterval(timer);
+   stop();
    if(!target.isConnected)return;
    const margin=parseFloat(getComputedStyle(target).scrollMarginTop)||0,top=target.getBoundingClientRect().top,error=top-margin;
    const atEnd=scrollY>=document.documentElement.scrollHeight-innerHeight-1;
