@@ -75,8 +75,9 @@
    if(wordMatches(spellings,titleTokens)){matched++;total+=10}
    else if(wordMatches(spellings,tokens)){matched++;total+=ROUTE_WORDS.has(spellings[0])?2:3}
   });
-  /* Extra words are tolerated: at least half of the meaningful words must match, and at least one must be in the title or a name word. */
-  if(!matched||matched*2<words.length||total<10&&words.length>1)return 0;
+  /* Extra words are tolerated: at least half of the meaningful words must match, and a partial match needs one word in the title.
+     A query whose every word matches the entry's own description, aliases or search terms is kept ("check updates" finds Version / About). */
+  if(!matched||matched*2<words.length||total<10&&words.length>1&&matched<words.length)return 0;
   if(matched===words.length)total+=20;
   if(title.startsWith(normalizedQuery)||title.startsWith(canonicalQuery))total+=40;
   return total-(words.length-matched)*4;

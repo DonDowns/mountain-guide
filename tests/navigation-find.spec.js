@@ -250,8 +250,14 @@ test('after a Find jump, a reader who scrolls on purpose is not pulled back to t
   /* As soon as the jump stops moving, the reader scrolls up 120px (inside the correction window) and pauses. */
   const outcome=await page.evaluate(async()=>{
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-    let last=-1;
-    for(let i=0;i<80;i++){await wait(50);if(Math.abs(scrollY-last)<1)break;last=scrollY}
+    /* Wait until the jump has arrived (heading near the top) and stopped, not merely until it has not started yet. */
+    let last=-1,stable=0;
+    for(let i=0;i<120;i++){
+      await wait(50);
+      const top=document.getElementById('journal').getBoundingClientRect().top;
+      if(Math.abs(scrollY-last)<1&&top>=0&&top<200){if(++stable>=2)break}else stable=0;
+      last=scrollY;
+    }
     window.dispatchEvent(new WheelEvent('wheel',{deltaY:-120,bubbles:true}));
     window.scrollTo({top:Math.max(0,scrollY-120),behavior:'instant'});
     const readerY=scrollY;
@@ -273,5 +279,29 @@ test('closing Find at once (Escape) leaves focus on the button that opened it',a
     return {hidden:document.getElementById('findOverlay').hidden,focusedOpener:document.activeElement===opener,focusedInput:document.activeElement===document.getElementById('globalFindInput')};
   });
   expect(outcome).toEqual({hidden:true,focusedOpener:true,focusedInput:false});
+  assertNoErrors();
+});
+
+test('multi-word Find keeps a destination when every word matches its description, aliases or search terms',async({page})=>{
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  /* PR #27 review: these found nothing at 6dbbf1c3 because no word was in the title. */
+  for(const [query,title] of [['check updates','Version / About'],['share companion','Crew'],['check ins','Communication']]){
+    const titles=await page.evaluate(query=>window.DDMG_NAVIGATION.results(query).map(entry=>entry.title),query);
+    expect(titles,`Find "${query}"`).toContain(title);
+  }
+  /* A partial match still needs a word in the title, so unrelated extra words do not flood the list. */
+  expect(await page.evaluate(()=>window.DDMG_NAVIGATION.results('xyzzy plugh').length)).toBe(0);
+  assertNoErrors();
+});
+
+test('the shared jump offset never lowers a margin a section was designed with',async({page})=>{
+  const assertNoErrors=captureBrowserErrors(page);
+  await openFullGuide(page);
+  const margins=await page.evaluate(()=>Object.fromEntries([['#roadTo50',92],['.ledger-result-head',92],['#communicationChecksCard',82],['#journal',78]].map(([selector,floor])=>{
+    const element=document.querySelector(selector);
+    return [selector,{floor,actual:element?parseFloat(getComputedStyle(element).scrollMarginTop):-1}];
+  })));
+  for(const [selector,{floor,actual}] of Object.entries(margins))expect(actual,`${selector} scroll-margin-top`).toBeGreaterThanOrEqual(floor);
   assertNoErrors();
 });

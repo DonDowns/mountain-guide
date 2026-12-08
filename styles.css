@@ -2901,5 +2901,12 @@ select{min-height:46px!important}
    js/navigation.js keeps --top-bar-height equal to the measured bar, so a wrapped desktop bar is cleared too. */
 :root{--safe-top:env(safe-area-inset-top,0px);--anchor-offset:max(78px,calc(var(--top-bar-height,0px) + 12px))}
 @media(max-width:780px){:root{--anchor-offset:max(calc(70px + var(--safe-top)),calc(var(--top-bar-height,0px) + 12px))}}
-html :is(section,[id],.ledger-result-head,.readiness-source-panel,.dashboard-destination-flash,.mountain-route-card,.summit-ledger){scroll-margin-top:var(--anchor-offset)}
+html :is(section,[id],.ledger-result-head,.readiness-source-panel,.dashboard-destination-flash,.mountain-route-card,.summit-ledger){scroll-margin-top:max(78px,var(--anchor-offset))}
+/* The shared offset never lowers a margin a section was designed with: each keeps its own value as a floor
+   (Road to 50 keeps 92px), and still clears a taller phone bar. */
+html :is(.summit-ledger,.readiness-source-panel,.dashboard-destination-flash){scroll-margin-top:max(82px,var(--anchor-offset))}
+html #communicationChecksCard{scroll-margin-top:max(82px,var(--anchor-offset))}
+html :is(.mountain-profile-card,.archive-detail-card){scroll-margin-top:max(86px,var(--anchor-offset))}
+html :is(.trip-builder-section,.mountain-intelligence-section,.command-center-section,.archive-section,.intelligence-engine-section){scroll-margin-top:max(88px,var(--anchor-offset))}
+html :is(.ledger-result-head,.road50-card){scroll-margin-top:max(92px,var(--anchor-offset))}
 .find-ask{border-style:dashed}.find-ask strong{overflow-wrap:anywhere}
