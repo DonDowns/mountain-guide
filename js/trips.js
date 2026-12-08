@@ -313,9 +313,9 @@ function tripRouteStats(trip){
   miles:start?.miles??route?.miles??null,
   gain:start?.gain??route?.gain??null,
   cls:route?.cls||'Unknown',
-  /* `commitment` feeds tripEstimateMovingHours and is kept exactly as before (no profile has a top-level
-     commitment, so that time margin does not apply); changing it is a planning decision, not a label fix. */
-  commitment:route?.commitment||'Not rated',
+  /* `commitment` feeds tripEstimateMovingHours. Don decided 2026-12-07 (finding 2, item 5) that the x1.15 margin
+     applies to Considerable-or-higher routes, so it reads the stored rating (risk.commitment). */
+  commitment:routeCommitmentRating(route)||'Not rated',
   commitmentRating:routeCommitmentRating(route)||'Not rated',
   water:route?.water||'Not specified'
  };
