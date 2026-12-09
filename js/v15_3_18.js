@@ -1,4 +1,4 @@
-/* Version 15.3.15 compatibility and emergency-section bindings; 15.3.17 footer release date. */
+/* Version 15.3.15 compatibility and emergency-section bindings; 15.3.17 footer release date; carried forward unchanged as the 15.3.18 release module. */
 (()=>{
 'use strict';
 const V=window.DDMG_CONFIG?.version||window.DDMG_VERSION||'unknown';

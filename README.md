@@ -1,8 +1,19 @@
-# Don Downs Mountain Guide — Version 15.3.17
+# Don Downs Mountain Guide — Version 15.3.18
 
-A private-use, offline-capable Colorado mountain planning and summit-history web app. Version 15.3.17 adds the launcher icon to the hero title row, a footer release date, and a top-left Back control in Climb Mode on top of Version 15.3.16, which hardens the master release baseline and makes installed-PWA updates visible, explicit, retryable, and diagnosable with persistent post-activation confirmation across reload while preserving the complete offline release and device-local data.
+A private-use, offline-capable Colorado mountain planning and summit-history web app. Version 15.3.18 makes Find reach route names, section titles, and mountains offline (with nicknames such as NW and Mt), offers an Ask ChatGPT hand-off when nothing matches online, and keeps every in-page jump heading clear of the iPhone top bar. Version 15.3.17 adds the launcher icon to the hero title row, a footer release date, and a top-left Back control in Climb Mode on top of Version 15.3.16, which hardens the master release baseline and makes installed-PWA updates visible, explicit, retryable, and diagnosable with persistent post-activation confirmation across reload while preserving the complete offline release and device-local data.
 
 ## Current release
+
+**Version 15.3.18 — Find Reaches Routes and Sections; Headings Clear the Top Bar**
+
+This release includes:
+
+- offline Find for every route in the route data (for example **Blanca Peak — Northwest Ridge**), the Route center links (for example **Blanca standard route**), every section title (for example **Route center** and **Field journal**), and every mountain profile; a route result opens its mountain profile at that route card, and a route without a summit profile opens the Route center;
+- nickname and abbreviation matching on this device (NW/NE/SW/SE and N/S/E/W for compass words, Mt for Mount, Pk for Peak, Std for standard), tolerance for extra words, and ranked results; "Blanca NW Ridge" finds Blanca Peak — Northwest Ridge;
+- when nothing matches and the device is online, one **Ask ChatGPT about "…"** row that opens the existing Ask AI sheet with the search words filled in (it never sends anything by itself; nothing reaches ChatGPT until you send it there); offline, Find says "No match; try fewer words." Find makes no network request;
+- one shared jump offset on phones: the fixed top bar grows by the iPhone safe-area inset, so every in-page jump target now clears the bar plus that inset (the Field journal heading was hidden under the Find bar);
+- a version number for the Dec 7 planning changes (2WD start wording and the ×1.15 margin for Considerable-or-higher commitment), which reached devices under 15.3.17 with a cache-only refresh;
+- no change to trip, mountain, emergency, Crew, Companion, update, or storage behavior.
 
 **Version 15.3.17 — Header Icon, Footer Release Date, and Climb Mode Back**
 
