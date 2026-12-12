@@ -47,7 +47,10 @@ test('turning an optional section off hides it and its links without deleting da
   await expect(page.locator('.nav a[href="#journal"]')).toBeHidden();
   await page.locator('#openGlobalFind:visible').click();
   await page.locator('#globalFindInput').fill('field journal');
-  await expect(page.locator('#findResults .find-result').filter({hasText:'Field journal'})).toHaveCount(0);
+  await expect(page.locator('#findStatus')).not.toHaveText('Suggested destinations');
+  const findTexts=await page.locator('#findResults .find-result').allInnerTexts();
+  const findTitles=await page.locator('#findResults .find-result strong').allInnerTexts();
+  expect(findTitles,`Find offers the hidden Field journal section. Results: ${JSON.stringify(findTexts)}`).not.toContain('Field journal');
   await page.locator('#closeFind').click();
 
   await page.reload();
