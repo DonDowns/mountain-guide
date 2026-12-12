@@ -1,4 +1,4 @@
-/* Version 15.4.0: every dark-scheme rule must yield to an explicit Day choice and have a Night twin. */
+/* Appearance check: every dark-scheme rule must yield to an explicit Day choice and have a Night twin. */
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
