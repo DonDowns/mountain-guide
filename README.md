@@ -1,8 +1,18 @@
-# Don Downs Mountain Guide — Version 15.3.18
+# Don Downs Mountain Guide — Version 15.4.0
 
-A private-use, offline-capable Colorado mountain planning and summit-history web app. Version 15.3.18 makes Find reach route names, section titles, and mountains offline (with nicknames such as NW and Mt), offers an Ask ChatGPT hand-off when nothing matches online, and keeps every in-page jump heading clear of the iPhone top bar. Version 15.3.17 adds the launcher icon to the hero title row, a footer release date, and a top-left Back control in Climb Mode on top of Version 15.3.16, which hardens the master release baseline and makes installed-PWA updates visible, explicit, retryable, and diagnosable with persistent post-activation confirmation across reload while preserving the complete offline release and device-local data.
+A private-use, offline-capable Colorado mountain planning and summit-history web app. Version 15.4.0 adds a Settings section with a remembered System, Day, or Night appearance, optional sections you can hide and restore, update and feedback links, and a short how-to tour. Version 15.3.18 makes Find reach route names, section titles, and mountains offline (with nicknames such as NW and Mt), offers an Ask ChatGPT hand-off when nothing matches online, and keeps every in-page jump heading clear of the iPhone top bar. Version 15.3.17 adds the launcher icon to the hero title row, a footer release date, and a top-left Back control in Climb Mode on top of Version 15.3.16, which hardens the master release baseline and makes installed-PWA updates visible, explicit, retryable, and diagnosable with persistent post-activation confirmation across reload while preserving the complete offline release and device-local data.
 
 ## Current release
+
+**Version 15.4.0 — Settings: Appearance, Optional Sections, Help, and How-To**
+
+This release includes:
+
+- a **Settings** section (nav link and Find entry) with an Appearance choice of **System**, **Day**, or **Night**; the choice is remembered on this device and applied before the page paints, and System follows the phone's light or dark setting as before;
+- optional sections (**Crew**, **Formation**, **Field journal**, **Insights**) that can be turned off; turning one off hides its section, its nav link, and its Find results without deleting anything, and turning it back on shows the same saved data;
+- an **Updates and feedback** card: Check for updates opens the existing Version and About controls, See what changed opens the release history, and Request a feature, Make a suggestion, or Report a bug open a prefilled GitHub issue form that you submit yourself (nothing is sent automatically);
+- a five-step **How to use Mountain Guide** tour; short video clips are not recorded yet;
+- no change to trip, mountain, emergency, safety-language, Crew, Companion, update, or storage behavior.
 
 **Version 15.3.18 — Find Reaches Routes and Sections; Headings Clear the Top Bar**
 

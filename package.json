@@ -15,14 +15,15 @@
     "check:clean": "node scripts/check-cleanliness.mjs",
     "check:live": "node scripts/check-live-deploy.mjs",
     "crew:qr": "node scripts/generate-crew-qr.mjs",
-    "test:ui": "playwright test tests/full-guide.spec.js tests/navigation-find.spec.js tests/update-ux.spec.js tests/climb-mode.spec.js tests/control-inventory.spec.js tests/crew.spec.js tests/emergency-layout.spec.js --project=chromium-desktop --project=chromium-mobile",
-    "test:chromium": "playwright test tests/full-guide.spec.js tests/navigation-find.spec.js tests/update-ux.spec.js tests/climb-mode.spec.js tests/control-inventory.spec.js tests/crew.spec.js tests/emergency-layout.spec.js --project=chromium-desktop --project=chromium-mobile",
-    "test:webkit": "playwright test tests/full-guide.spec.js tests/navigation-find.spec.js tests/update-ux.spec.js tests/climb-mode.spec.js tests/crew.spec.js tests/emergency-layout.spec.js --project=webkit-desktop --project=webkit-mobile",
+    "test:ui": "playwright test tests/full-guide.spec.js tests/navigation-find.spec.js tests/update-ux.spec.js tests/climb-mode.spec.js tests/control-inventory.spec.js tests/crew.spec.js tests/emergency-layout.spec.js tests/settings.spec.js --project=chromium-desktop --project=chromium-mobile",
+    "test:chromium": "playwright test tests/full-guide.spec.js tests/navigation-find.spec.js tests/update-ux.spec.js tests/climb-mode.spec.js tests/control-inventory.spec.js tests/crew.spec.js tests/emergency-layout.spec.js tests/settings.spec.js --project=chromium-desktop --project=chromium-mobile",
+    "test:webkit": "playwright test tests/full-guide.spec.js tests/navigation-find.spec.js tests/update-ux.spec.js tests/climb-mode.spec.js tests/crew.spec.js tests/emergency-layout.spec.js tests/settings.spec.js --project=webkit-desktop --project=webkit-mobile",
     "test:update": "playwright test tests/update-ux.spec.js --project=chromium-desktop --project=chromium-mobile --project=webkit-mobile",
     "test:offline": "playwright test tests/offline.spec.js --project=chromium-desktop --project=webkit-desktop",
     "test:sw-upgrade": "playwright test tests/sw-upgrade.spec.js --project=chromium-desktop",
     "test:safety": "playwright test tests/safety-invariants.spec.js --project=chromium-desktop",
-    "test:all": "npm run check && npm run test:chromium && npm run test:webkit && npm run test:offline && npm run test:sw-upgrade && npm run test:safety"
+    "test:all": "npm run check && npm run test:chromium && npm run test:webkit && npm run test:offline && npm run test:sw-upgrade && npm run test:safety",
+    "check:appearance": "node scripts/check-appearance.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
