@@ -40,7 +40,8 @@ test('turning an optional section off hides it and its links without deleting da
   await page.evaluate(()=>localStorage.setItem('ddmg-settings-test-note','kept'));
   const journalBox=page.locator('input[data-optional-section="journal"]');
   await expect(journalBox).toBeChecked();
-  const before=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(key=>!key.includes('sections-off')).sort().map(key=>[key,localStorage.getItem(key)])));
+  // ddmg-local-data-last-changed is the app's own bookkeeping stamp, rewritten on every reload; it is not saved user data.
+  const before=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(key=>!key.includes('sections-off')&&key!=='ddmg-local-data-last-changed').sort().map(key=>[key,localStorage.getItem(key)])));
 
   await journalBox.uncheck();
   await expect(page.locator('#journal')).toBeHidden();
@@ -59,7 +60,7 @@ test('turning an optional section off hides it and its links without deleting da
 
   await page.locator('input[data-optional-section="journal"]').check();
   await expect(page.locator('#journal')).toBeVisible();
-  const after=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(key=>!key.includes('sections-off')).sort().map(key=>[key,localStorage.getItem(key)])));
+  const after=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(key=>!key.includes('sections-off')&&key!=='ddmg-local-data-last-changed').sort().map(key=>[key,localStorage.getItem(key)])));
   expect(after,'hiding and restoring a section changes no saved data').toEqual(before);
   assertNoErrors();
 });
