@@ -11,6 +11,7 @@ const checks=[
   'check-privacy.mjs',
   'check-companion.mjs',
   'check-safety-language.mjs',
+  'check-appearance.mjs',
   'check-cleanliness.mjs',
   'check-git-diff.mjs'
 ];

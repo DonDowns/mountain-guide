@@ -20,7 +20,8 @@
   {title:'Trip setup',description:'Build or edit an expedition',target:'trip-builder',terms:'trip builder setup plan planning expedition'},
   {title:'Planning and turnaround',description:'Open Trip Intelligence planning checks',target:'intelligence',aliases:['turnaround','turn around'],terms:'planning start overdue decision'},
   {title:'Version / About',description:'Version, installation, and update status',target:'version-about',focus:'#checkUpdatesBtn',aliases:['version','about','update','check update','latest version'],terms:'release build updates check latest',featured:true},
-  {title:'Home',description:'Return to Mountain Guide Home',target:'home',terms:'top start dashboard'}
+  {title:'Home',description:'Return to Mountain Guide Home',target:'home',terms:'top start dashboard'},
+  {title:'Settings',description:'Appearance, optional sections, help and feedback',target:'settings',aliases:['settings','appearance','dark mode','night mode','feedback','report a bug'],terms:'day night system theme hide show sections suggestion feature request what changed how to use help'}
  ];
  const byId=id=>document.getElementById(id);
  const overlay=()=>byId('findOverlay');
@@ -82,10 +83,12 @@
   if(title.startsWith(normalizedQuery)||title.startsWith(canonicalQuery))total+=40;
   return total-(words.length-matched)*4;
  }
+ /* Version 15.4.0: a section turned off in Settings is hidden, so Find does not offer it. */
+ const shown=entry=>!(entry.target&&globalThis.DDAppearance?.featureHidden(byId(entry.target)));
  function results(query){
-  if(!normalize(query))return destinations.filter(entry=>entry.featured).slice(0,6);
+  if(!normalize(query))return destinations.filter(entry=>entry.featured&&shown(entry)).slice(0,6);
   const entries=allEntries();
-  return entries.map((entry,index)=>({entry,index,score:score(entry,query)})).filter(item=>item.score>0).sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,8).map(item=>item.entry);
+  return entries.map((entry,index)=>({entry,index,score:score(entry,query)})).filter(item=>item.score>0&&shown(item.entry)).sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,8).map(item=>item.entry);
  }
  function askRow(query){
   return `<button class="find-result find-ask" data-find-ask type="button" aria-describedby="findAskDescription"><span><strong>Ask ChatGPT about \u201c${escapeText(query)}\u201d</strong><small id="findAskDescription">Opens Ask AI with your words filled in. Nothing is sent until you send it in ChatGPT.</small></span><span aria-hidden="true">\u203a</span></button>`;
